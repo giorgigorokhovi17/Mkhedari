@@ -1,9 +1,12 @@
 import { Chess } from 'chess.js'
 import { Engine } from './engine.mjs'
-import { reviewMoves } from './review.mjs'
+import { reviewMoves, sacrificedPiece, winPercent } from './review.mjs'
 
 const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
 const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' }
+
+const scanNodes = 30000
+const deepNodes = 500000
 
 function centipawns(score) {
   if (score.type === 'mate') return (score.value > 0 ? 1 : -1) * (10000 - Math.min(999, Math.abs(score.value)))
@@ -103,12 +106,33 @@ export async function analyzeGame(pgn, color, onProgress = () => {}) {
       let score
       if (position.isCheckmate()) score = { type: 'mate', value: -1, pv: [] }
       else if (position.isDraw()) score = { type: 'cp', value: 0, pv: [] }
-      else [score] = await engine.search(context(ply), { nodes: 14000 })
+      else [score] = await engine.search(context(ply), { nodes: scanNodes })
       if (!score) throw new Error('Stockfish did not return an evaluation.')
       raws.push(score)
       scores.push(fromColor(score, position.turn()))
       if (ply < moves.length) position.move(history[ply].san)
       onProgress({ done: ply + 1, total: moves.length + 1, stage: 'Scanning positions' })
+    }
+
+    // A quick scan misjudges quiet moves and sacrifices whose point lies deeper. Look again, much
+    // deeper, at your moves that the scan calls less than best or that give material away.
+    const turnAt = ply => ply < history.length ? history[ply].color : (history.at(-1).color === 'w' ? 'b' : 'w')
+    const deep = new Set()
+    const recheck = history.map((move, ply) => ({ move, ply })).filter(({ move, ply }) => {
+      if (move.color !== color || !raws[ply].pv.length || !raws[ply + 1].pv.length) return false
+      const drop = winPercent(raws[ply]) - winPercent({ ...raws[ply + 1], value: -raws[ply + 1].value })
+      return (drop > 0.6 && drop < 15) || (drop <= 0.6 && sacrificedPiece(move))
+    })
+    for (const [index, { ply }] of recheck.entries()) {
+      onProgress({ done: index, total: recheck.length, stage: 'Checking key moves' })
+      for (const at of [ply, ply + 1]) {
+        if (deep.has(at)) continue
+        const [score] = await engine.search(context(at), { nodes: deepNodes })
+        if (!score) continue
+        raws[at] = score
+        scores[at] = fromColor(score, turnAt(at))
+        deep.add(at)
+      }
     }
 
     const candidates = history.map((move, ply) => ({
@@ -160,7 +184,7 @@ export async function analyzeGame(pgn, color, onProgress = () => {}) {
       })
     }
     return {
-      version: 2,
+      version: 3,
       moves: review,
       accuracy,
       drills,

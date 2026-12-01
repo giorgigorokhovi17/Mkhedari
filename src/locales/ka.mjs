@@ -270,7 +270,7 @@ const strings = {
   'Compare your candidate with the opponent’s strongest reply before moving.': 'სვლამდე შეადარე შენი ვარიანტი მეტოქის ყველაზე ძლიერ პასუხს.',
 
   // Analysis text from the engine
-  'Scanning positions': 'პოზიციები მოწმდება', 'Checking turning points': 'გარდამტეხი მომენტები მოწმდება',
+  'Scanning positions': 'პოზიციები მოწმდება', 'Checking key moves': 'მნიშვნელოვანი სვლები მოწმდება', 'Checking turning points': 'გარდამტეხი მომენტები მოწმდება',
   'Compare the first opponent reply in each line, then replay the difference on the board.': 'ორივე ვარიანტში შეადარე მეტოქის პირველი პასუხი და სხვაობა დაფაზე გაიმეორე.',
   'Look for a check that ends the game immediately.': 'მოძებნე ქიში, რომელიც პარტიას მაშინვე ამთავრებს.',
   'Look for forcing checks that limit the king’s replies.': 'მოძებნე იძულებითი ქიშები, რომლებიც მეფის სვლებს ზღუდავს.',

@@ -277,7 +277,7 @@ const strings = {
   'Compare your candidate with the opponent’s strongest reply before moving.': 'Перед ходом сравните свой вариант с сильнейшим ответом соперника.',
 
   // Analysis text from the engine
-  'Scanning positions': 'Проверка позиций', 'Checking turning points': 'Проверка переломных моментов',
+  'Scanning positions': 'Проверка позиций', 'Checking key moves': 'Проверка ключевых ходов', 'Checking turning points': 'Проверка переломных моментов',
   'Compare the first opponent reply in each line, then replay the difference on the board.': 'Сравните первый ответ соперника в каждом варианте и переиграйте разницу на доске.',
   'Look for a check that ends the game immediately.': 'Ищите шах, который сразу заканчивает партию.',
   'Look for forcing checks that limit the king’s replies.': 'Ищите форсирующие шахи, ограничивающие ходы короля.',

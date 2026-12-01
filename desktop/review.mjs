@@ -50,16 +50,28 @@ function biggestCapture(line, byColor) {
     .sort((first, second) => values[second.captured] - values[first.captured])[0]
 }
 
-// A piece left where the opponent can take it for less than it is worth.
-function isSacrifice(move) {
-  if (move.piece === 'p' || move.piece === 'k') return false
+// The most valuable piece the move leaves for the opponent to take at a profit: the piece that moved,
+// or one left behind (Chess.com counts both as a sacrifice). Like Chess.com, a piece "offered" to a
+// pinned attacker still counts; a king only attacks an undefended piece. Returns null when nothing is offered.
+export function sacrificedPiece(move) {
   const chess = new Chess(move.after)
-  const attackers = chess.attackers(move.to, chess.turn())
-  if (!attackers.length) return false
-  if ((move.captured ? values[move.captured] : 0) >= values[move.piece]) return false
-  const defended = chess.attackers(move.to, move.color).length > 0
-  const cheapest = Math.min(...attackers.map(square => values[chess.get(square).type] || 99))
-  return !defended || cheapest < values[move.piece]
+  const them = chess.turn()
+  const gained = move.captured ? values[move.captured] : 0
+  let offered = null
+  for (const piece of chess.board().flat()) {
+    if (!piece || piece.color !== move.color || piece.type === 'p' || piece.type === 'k') continue
+    if (values[piece.type] <= gained || (offered && values[offered] >= values[piece.type])) continue
+    const defended = chess.attackers(piece.square, move.color).length > 0
+    // In check, only captures that also answer the check are possible.
+    const takers = (chess.inCheck()
+      ? chess.moves({ verbose: true }).filter(reply => reply.to === piece.square).map(reply => reply.piece)
+      : chess.attackers(piece.square, them).map(square => chess.get(square).type))
+      .filter(type => type !== 'k' || !defended)
+    if (!takers.length) continue
+    const cheapest = Math.min(...takers.map(type => values[type]))
+    if (!defended || cheapest < values[piece.type]) offered = piece.type
+  }
+  return offered
 }
 
 function scoreText(score) {
@@ -67,12 +79,13 @@ function scoreText(score) {
   return (score.value >= 0 ? '+' : '−') + (Math.abs(score.value) / 100).toFixed(1)
 }
 
-function classify({ move, drop, best, before, after, inBook, legal }) {
+function classify({ move, drop, best, before, after, inBook, legal, offered }) {
   if (legal === 1) return 'forced'
   if (inBook) return 'book'
   if (best === move.lan || drop <= 0.6) {
-    const balanced = winPercent(before) > 15 && winPercent(before) < 97
-    return balanced && drop <= 1.5 && isSacrifice(move) ? 'brilliant' : 'best'
+    // Like Chess.com, a sound sacrifice counts even when you are already winning, but not when lost.
+    const notLost = winPercent(before) > 15
+    return notLost && drop <= 1.5 && offered ? 'brilliant' : 'best'
   }
   const matedBefore = before.type === 'mate' && before.value < 0
   if (after.type === 'mate' && after.value < 0 && !matedBefore) return 'blunder'
@@ -85,7 +98,7 @@ function classify({ move, drop, best, before, after, inBook, legal }) {
   return 'blunder'
 }
 
-function explain({ move, cls, bestSan, bestPv, replyPv, before, after }) {
+function explain({ move, cls, bestSan, bestPv, replyPv, before, after, offered }) {
   const san = move.san
   const them = move.color === 'w' ? 'b' : 'w'
   if (new Chess(move.after).isCheckmate()) return 'Checkmate — the game is over.'
@@ -94,7 +107,7 @@ function explain({ move, cls, bestSan, bestPv, replyPv, before, after }) {
 
   if (['brilliant', 'best', 'excellent', 'good'].includes(cls)) {
     let why = ''
-    if (cls === 'brilliant') why = 'It offers the ' + pieceWord[move.piece] + ', and taking it does not work for the opponent.'
+    if (cls === 'brilliant') why = 'It offers the ' + pieceWord[offered] + ', and taking it does not work for the opponent.'
     else if (after.type === 'mate' && after.value > 0) why = 'It forces mate in ' + after.value + '.'
     else if (move.captured) why = 'It wins the ' + pieceWord[move.captured] + (san.includes('+') ? ' with check.' : '.')
     else if (san.startsWith('O-O')) why = 'Castling brings the king to safety and connects the rooks.'
@@ -152,14 +165,15 @@ export function reviewMoves(history, raws) {
     const best = line.pv[0] || null
     const bestMove = best && best !== move.lan ? playLine(move.before, [best], 1)[0] : null
     inBook = inBook && ply < 24 && isBookPosition(move.after)
-    const cls = classify({ move, drop, best, before, after, inBook, legal: new Chess(move.before).moves().length })
+    const offered = sacrificedPiece(move)
+    const cls = classify({ move, drop, best, before, after, inBook, legal: new Chess(move.before).moves().length, offered })
     const bestPv = line.pv.slice(0, 6)
     const replyPv = next.pv.slice(0, 5)
     review.push({
       ply, san: move.san, lan: move.lan, color: move.color, cls, drop: Math.round(drop * 10) / 10,
       best: bestMove ? { uci: best, san: bestMove.san } : null,
       bestPv, replyPv: [move.lan, ...replyPv],
-      text: explain({ move, cls, bestSan: bestMove?.san, bestPv, replyPv, before, after })
+      text: explain({ move, cls, bestSan: bestMove?.san, bestPv, replyPv, before, after, offered })
     })
   }
   const accuracy = {}

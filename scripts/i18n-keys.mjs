@@ -87,7 +87,7 @@ export const externalKeys = [
   'Best streak', 'Games imported', 'Games analyzed', 'Practice positions', 'Positions due', 'Learn chess completed',
   'Openings completed', 'Endgames completed', 'Premium', 'Basic', 'Staff', 'Closed', 'Diamond', 'Gold', 'Platinum',
   'Chess960', 'King of the Hill', 'Three-check', 'Crazyhouse', 'Bughouse',
-  'Scanning positions', 'Checking turning points', 'Starting Stockfish',
+  'Scanning positions', 'Checking key moves', 'Checking turning points', 'Starting Stockfish',
   'Compare the first opponent reply in each line, then replay the difference on the board.',
   'Look for a check that ends the game immediately.', 'Look for forcing checks that limit the king’s replies.',
   'Before committing, check every forcing reply near your king.',

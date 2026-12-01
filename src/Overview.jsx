@@ -6,6 +6,7 @@ import { endgames, lessons, topics, trainingFocus } from './study-data.mjs'
 import { puzzleRecord, today } from './puzzle-data.mjs'
 import { usePreferences } from './preferences.jsx'
 import { dailyPuzzleGoal } from './settings.mjs'
+import { onboardingOptions } from './coach.mjs'
 import { BookOpen, CircleCheck, Crown, Puzzle, ShieldCheck } from 'lucide-react'
 
 export const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1)
@@ -56,13 +57,34 @@ function TodayPlan({ drills, due, puzzles, completed, onPractice, onGames, onPuz
   </section>
 }
 
-export function Overview({ games, reports, drills, due, username, account, puzzles, completed, onImport, onSample, onGames, onGame,
+function CoachSummary({ coach, username, onboarding, onOnboarding }) {
+  return <section className="panel section-panel coach-summary">
+    <div className="section-head"><div><h2>Here’s your plan</h2>
+      <small className="muted">{capitalize(coach.level)} · {capitalize(coach.mainTimeControl)} focus</small>
+    </div><Target size={20} /></div>
+    {!username && <div className="coach-onboarding"><strong>How much chess have you played?</strong>
+      <div className="actions">{onboardingOptions.map(option => <button key={option.id} className={'button ' + (onboarding === option.id ? 'primary' : 'secondary')}
+        aria-pressed={onboarding === option.id} onClick={() => onOnboarding(option.id)}>{option.label}</button>)}</div></div>}
+    {username && <dl className="metric-list coach-ratings">{Object.entries(coach.ratings).map(([mode, data]) => <div key={mode}>
+      <dt>{capitalize(mode)}</dt><dd>{data.rating ?? '—'}</dd></div>)}</dl>}
+    {coach.weaknesses.length > 0 && <div className="coach-evidence">
+      {coach.weaknesses.slice(0, 3).map(({ theme, mode, source, count, total }) => <div className="focus-row" key={theme + mode + source}>
+        <strong>{theme}</strong><small>{source === 'games'
+          ? `${count} of your last ${total} analyzed ${mode} ${total === 1 ? 'game' : 'games'}`
+          : `${count} missed in ${total} puzzle attempts`}</small>
+      </div>)}
+    </div>}
+  </section>
+}
+
+export function Overview({ games, reports, drills, due, username, account, puzzles, completed, coach, onboarding, onOnboarding, onImport, onSample, onGames, onGame,
   onPractice, onOpenings, onEndgames, onPuzzles }) {
   const reviewed = games.filter(game => reports[game.id]).length
   const [focus, ...other] = trainingFocus(drills)
   return <>
     <PageTitle title={greeting() + (username ? ', ' + (account?.username || username) : '')}
       subtitle={username ? 'Here’s what to study today.' : 'Import your games, then follow a short daily plan.'} />
+    <CoachSummary coach={coach} username={username} onboarding={onboarding} onOnboarding={onOnboarding} />
     <TodayPlan drills={drills} due={due} puzzles={puzzles} completed={completed} onPractice={onPractice} onGames={onGames}
       onPuzzles={onPuzzles} onOpenings={onOpenings} onEndgames={onEndgames} />
     <section className="hero panel">

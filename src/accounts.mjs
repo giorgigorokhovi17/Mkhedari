@@ -1,9 +1,10 @@
 import { sample } from './study-data.mjs'
 import { readSettings } from './settings.mjs'
+import { readOnboarding } from './coach.mjs'
 
 export function restoreStudy(saved) {
   const initial = { username: '', games: [], reports: {}, attempts: {}, completed: {}, profiles: {} }
-  return { ...initial, ...saved, settings: readSettings(saved?.settings) }
+  return { ...initial, ...saved, settings: readSettings(saved?.settings), onboarding: readOnboarding(saved?.onboarding), coachProfile: saved?.coachProfile ?? null }
 }
 
 export function trackAccount(study, username, account) {
@@ -17,7 +18,7 @@ export function trackAccount(study, username, account) {
     profiles['@' + study.username] = {
       games: study.games.filter(game => game.timeClass !== 'sample'),
       reports: study.reports, attempts: study.attempts, account: study.account, syncedAt: study.syncedAt,
-      puzzles: study.puzzles, completed: study.completed
+      puzzles: study.puzzles, completed: study.completed, coachProfile: study.coachProfile, onboarding: study.onboarding
     }
   }
 
@@ -29,7 +30,8 @@ export function trackAccount(study, username, account) {
     reports: { ...saved?.reports, ...Object.fromEntries(exampleReports) },
     attempts: { ...saved?.attempts, ...Object.fromEntries(exampleAttempts) },
     puzzles: study.username ? saved?.puzzles : study.puzzles,
-    completed: (study.username ? saved?.completed : study.completed) || {}
+    completed: (study.username ? saved?.completed : study.completed) || {},
+    coachProfile: saved?.coachProfile ?? null, onboarding: readOnboarding(study.username ? saved?.onboarding : study.onboarding)
   }
 }
 

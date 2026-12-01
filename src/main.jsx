@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowDownToLine, ArrowRight, BookOpen, ChartNoAxesColumnIncreasing, ChevronRight, Crown, History, House, Puzzle, Settings as Gear, Target, X } from 'lucide-react'
 import { orderedDrills, sample, schedule } from './study-data.mjs'
@@ -11,6 +11,7 @@ import { PlayerStats } from './Stats.jsx'
 import { Settings } from './Settings.jsx'
 import { Preferences } from './preferences.jsx'
 import { readSettings } from './settings.mjs'
+import { buildCoachProfile } from './coach.mjs'
 import { mergeGames, restoreStudy, trackAccount } from './accounts.mjs'
 import { recordPuzzle } from './puzzle-data.mjs'
 import './style.css'
@@ -76,6 +77,8 @@ function App() {
   const latest = useRef(null)
   const workspace = useRef(null)
   const { settings } = study
+  const coach = useMemo(() => buildCoachProfile(study), [study.account, study.games, study.reports, study.puzzles, study.completed, study.settings, study.onboarding])
+  useEffect(() => setStudy(previous => previous.coachProfile === coach ? previous : { ...previous, coachProfile: coach }), [coach])
   useLayoutEffect(() => {
     const root = document.documentElement
     const system = matchMedia('(prefers-color-scheme: dark)')
@@ -330,7 +333,8 @@ function App() {
           {storageError ? 'Your study progress could not be saved to disk.' : message}
           {!storageError && <button className="icon-button" aria-label="Dismiss message" onClick={() => setMessage('')}><X size={16} /></button>}
         </div>}
-        {tab === 'home' && <Overview games={activeGames} reports={study.reports} drills={drills}
+        {tab === 'home' && <Overview games={activeGames} reports={study.reports} drills={drills} coach={coach} onboarding={study.onboarding}
+          onOnboarding={onboarding => setStudy(previous => ({ ...previous, onboarding }))}
           due={due} username={study.username} onImport={() => setShowImport(true)} onSample={trySample}
           onGames={() => navigate('games')} onGame={openGame} onPractice={() => navigate('practice')}
           onOpenings={() => navigate('openings')} onEndgames={() => navigate('endgames')}

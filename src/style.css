@@ -166,6 +166,11 @@ dialog form > .button { margin-top: 16px; }
 .stats-table tbody small { display: block; font-weight: 400; }
 .stats-current-rating { color: var(--accent); font-weight: 700; }
 .stats-note { display: block; margin-top: 15px; }
+.coach-summary { margin-bottom: var(--gap); }
+.coach-summary .coach-ratings { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.coach-onboarding .actions { margin-top: 9px; }
+.coach-evidence { margin-top: 13px; }
+.coach-evidence .focus-row { align-items: baseline; flex-wrap: wrap; }
 .settings-tabs { flex-wrap: wrap; }
 .settings-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .setting-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }

@@ -1,0 +1,27 @@
+const { contextBridge, ipcRenderer } = require('electron')
+
+contextBridge.exposeInMainWorld('study', {
+  loadStudy: () => ipcRenderer.sendSync('study:load'),
+  saveStudy: text => ipcRenderer.invoke('study:save', text),
+  saveStudyNow: text => ipcRenderer.sendSync('study:save-now', text),
+  importGames: username => ipcRenderer.invoke('study:import', username),
+  analyze: (pgn, color) => ipcRenderer.invoke('study:analyze', pgn, color),
+  profile: username => ipcRenderer.invoke('study:profile', username),
+  checkMove: (fen, uci, pgn) => ipcRenderer.invoke('study:check-move', fen, uci, pgn),
+  updates: {
+    getState: () => ipcRenderer.invoke('updates:getState'),
+    check: () => ipcRenderer.invoke('updates:check'),
+    download: () => ipcRenderer.invoke('updates:download'),
+    install: () => ipcRenderer.invoke('updates:install'),
+    onChange: listener => {
+      const callback = (_event, state) => listener(state)
+      ipcRenderer.on('updates:state', callback)
+      return () => ipcRenderer.removeListener('updates:state', callback)
+    }
+  },
+  onProgress: listener => {
+    const callback = (_event, progress) => listener(progress)
+    ipcRenderer.on('study:progress', callback)
+    return () => ipcRenderer.removeListener('study:progress', callback)
+  }
+})

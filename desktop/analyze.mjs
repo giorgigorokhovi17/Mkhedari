@@ -1,0 +1,206 @@
+import { Chess } from 'chess.js'
+import { Engine } from './engine.mjs'
+import { reviewMoves } from './review.mjs'
+
+const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
+const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' }
+
+function centipawns(score) {
+  if (score.type === 'mate') return (score.value > 0 ? 1 : -1) * (10000 - Math.min(999, Math.abs(score.value)))
+  return score.value
+}
+
+function fromColor(score, color) {
+  if (color === 'w') return score
+  return { ...score, value: -score.value }
+}
+
+function loss(before, after) {
+  // Damp changes when a position was already overwhelmingly won or lost.
+  const chance = score => Math.tanh(centipawns(score) / 410)
+  return (chance(before) - chance(after)) / 2
+}
+
+function positionDetails(fen, pv, color) {
+  const chess = new Chess(fen)
+  const line = []
+  let material = 0
+  for (const uci of pv.slice(0, 5)) {
+    const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+    const sign = move.color === color ? 1 : -1
+    material += sign * ((values[move.captured] || 0) + (move.promotion ? values[move.promotion] - 1 : 0))
+    line.push({ san: move.san, material, captured: move.captured })
+  }
+  return line
+}
+
+function phaseOf(chess, ply) {
+  const pieces = chess.board().flat().filter(Boolean)
+  const nonPawnMaterial = pieces.reduce((sum, piece) => sum + (piece.type === 'p' ? 0 : values[piece.type]), 0)
+  if (nonPawnMaterial <= 20 || (!pieces.some(piece => piece.type === 'q') && nonPawnMaterial <= 30)) return 'Endgame'
+  return ply < 20 ? 'Opening' : 'Middlegame'
+}
+
+function remainingClocks(game) {
+  const clocks = new Map()
+  for (const { fen, comment } of game.getComments()) {
+    const match = comment.match(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/)
+    if (match) clocks.set(fen, Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]))
+  }
+  return clocks
+}
+
+function describe(move, phase, best, played) {
+  const bestLine = positionDetails(move.before, best.pv, move.color)
+  const playedLine = positionDetails(move.before, played.pv, move.color)
+  const alternative = bestLine.map(item => item.san)
+  const consequence = playedLine.map(item => item.san)
+  const reply = playedLine[1]
+  const materialAfterReply = (playedLine[2] || reply)?.material
+  const materialAfterNextReply = (playedLine[4] || playedLine[2] || reply)?.material
+  let theme = phase === 'Endgame' ? 'Endgame decisions' : phase === 'Opening' ? 'Opening decisions' : 'Critical decisions'
+  let takeaway = 'Compare the first opponent reply in each line, then replay the difference on the board.'
+  if (best.type === 'mate' && best.value > 0 && (played.type !== 'mate' || played.value <= 0)) {
+    theme = 'Missed mate'
+    takeaway = best.value === 1 ? 'Look for a check that ends the game immediately.' : 'Look for forcing checks that limit the king’s replies.'
+  } else if (played.type === 'mate' && played.value <= 0 && (best.type !== 'mate' || best.value > 0)) {
+    theme = 'Mate threats'
+    takeaway = 'Before committing, check every forcing reply near your king.'
+  } else if (reply?.captured && materialAfterReply <= -2 && materialAfterNextReply <= -2) {
+    theme = 'Material loss'
+    takeaway = 'Check what your opponent can capture after your move and whether you get enough material back.'
+  }
+  const explanation = reply
+    ? 'After ' + move.san + ', Stockfish replies ' + reply.san +
+      (theme === 'Material loss' ? ', taking a ' + names[reply.captured] : '') + '.'
+    : move.san + ' ends the line immediately.'
+  return { theme, takeaway, explanation, alternative, consequence, bestMove: alternative[0] }
+}
+
+export async function analyzeGame(pgn, color, onProgress = () => {}) {
+  if (!['w', 'b'].includes(color) || typeof pgn !== 'string' || pgn.length > 180000) {
+    throw new Error('This game could not be analyzed.')
+  }
+  const game = new Chess()
+  game.loadPgn(pgn)
+  const history = game.history({ verbose: true })
+  if (!history.length || !['1-0', '0-1', '1/2-1/2'].includes(game.getHeaders().Result)) {
+    throw new Error('Analysis requires a finished game.')
+  }
+  const fen = history[0].before
+  const position = new Chess(fen)
+  const moves = history.map(move => move.lan)
+  const clocks = remainingClocks(game)
+  const context = ply => ({ fen, moves: moves.slice(0, ply) })
+  const engine = new Engine()
+  try {
+    await engine.ready()
+    const scores = []
+    const raws = []
+    const phases = []
+    for (let ply = 0; ply <= moves.length; ply += 1) {
+      phases.push(phaseOf(position, ply))
+      let score
+      if (position.isCheckmate()) score = { type: 'mate', value: -1, pv: [] }
+      else if (position.isDraw()) score = { type: 'cp', value: 0, pv: [] }
+      else [score] = await engine.search(context(ply), { nodes: 14000 })
+      if (!score) throw new Error('Stockfish did not return an evaluation.')
+      raws.push(score)
+      scores.push(fromColor(score, position.turn()))
+      if (ply < moves.length) position.move(history[ply].san)
+      onProgress({ done: ply + 1, total: moves.length + 1, stage: 'Scanning positions' })
+    }
+
+    const candidates = history.map((move, ply) => ({
+      move, ply, impact: loss(fromColor(scores[ply], color), fromColor(scores[ply + 1], color))
+    })).filter(({ move, impact }) => move.color === color && impact >= 0.065)
+      .sort((first, second) => second.impact - first.impact).slice(0, 12)
+
+    const moments = []
+    for (const [index, { move, ply }] of candidates.entries()) {
+      onProgress({ done: index, total: candidates.length, stage: 'Checking turning points' })
+      const [best, ...others] = await engine.search(context(ply), { count: 3, nodes: 90000 })
+      if (!best || best.pv[0] === move.lan) continue
+      const played = await engine.search(context(ply), { nodes: 30000, restrict: move.lan })
+      const actual = played[0]
+      if (!actual) continue
+      const impact = loss(best, actual)
+      if (impact < 0.08 || centipawns(best) - centipawns(actual) < 65) continue
+
+      const acceptable = [best, ...others].filter(line => loss(best, line) <= 0.035 &&
+        centipawns(best) - centipawns(line) <= 60)
+      moments.push({
+        ...describe(move, phases[ply], best, actual),
+        ply, moveNumber: Number(move.before.split(' ')[5]), fen: move.before,
+        played: move.san, phase: phases[ply], impact,
+        clockLeft: clocks.get(move.after) ?? null,
+        bestScore: { type: best.type, value: best.value }, actualScore: { type: actual.type, value: actual.value },
+        accepted: acceptable.map(line => line.pv[0]), bestPv: best.pv.slice(0, 5), actualPv: actual.pv.slice(0, 5)
+      })
+    }
+    const topMoments = moments.sort((first, second) => second.impact - first.impact).slice(0, 5)
+    const { moves: review, accuracy } = reviewMoves(history, raws)
+
+    // Every other mistake you made also becomes a practice position.
+    const covered = new Set(topMoments.map(moment => moment.ply))
+    const drills = []
+    for (const item of review) {
+      if (item.color !== color || covered.has(item.ply) || !item.best || !['mistake', 'blunder', 'miss'].includes(item.cls)) continue
+      const move = history[item.ply]
+      const best = raws[item.ply]
+      const next = raws[item.ply + 1]
+      const actual = { type: next.type, value: -next.value, pv: [move.lan, ...next.pv] }
+      drills.push({
+        ...describe(move, phases[item.ply], best, actual),
+        ply: item.ply, moveNumber: Number(move.before.split(' ')[5]), fen: move.before,
+        played: move.san, phase: phases[item.ply], impact: loss(best, actual),
+        clockLeft: clocks.get(move.after) ?? null,
+        bestScore: { type: best.type, value: best.value }, actualScore: { type: actual.type, value: actual.value },
+        accepted: [best.pv[0]], bestPv: best.pv.slice(0, 5), actualPv: actual.pv.slice(0, 5)
+      })
+    }
+    return {
+      version: 2,
+      moves: review,
+      accuracy,
+      drills,
+      moments: topMoments,
+      scores: scores.map(score => ({ type: score.type, value: score.value })),
+      analyzedAt: Date.now()
+    }
+  } finally {
+    engine.close()
+  }
+}
+
+// Live check during practice: is `uci` about as strong as Stockfish's choice in `fen`?
+let practiceEngine = null
+let practiceQueue = Promise.resolve()
+
+export function evaluateMove(fen, uci) {
+  const run = async () => {
+    const chess = new Chess(fen)
+    const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+    if (chess.isCheckmate()) return { good: true, best: move.lan }
+    if (!practiceEngine || practiceEngine.failure) {
+      practiceEngine?.close()
+      practiceEngine = new Engine()
+      await practiceEngine.ready()
+    }
+    const position = { fen, moves: [] }
+    const [best] = await practiceEngine.search(position, { nodes: 70000 })
+    if (!best) throw new Error('Stockfish did not return an evaluation.')
+    if (best.pv[0] === move.lan) return { good: true, best: best.pv[0] }
+    const [played] = await practiceEngine.search(position, { nodes: 35000, restrict: move.lan })
+    const good = !!played && loss(best, played) <= 0.035 && centipawns(best) - centipawns(played) <= 60
+    return { good, best: best.pv[0] }
+  }
+  const result = practiceQueue.then(run, run)
+  practiceQueue = result.catch(() => {})
+  return result
+}
+
+export function closePracticeEngine() {
+  practiceEngine?.close()
+  practiceEngine = null
+}

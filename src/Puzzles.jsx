@@ -1,0 +1,223 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Chess } from 'chess.js'
+import { ArrowLeft, ArrowRight, Castle, Crown, Eye, Flame, Lightbulb, Puzzle, RotateCcw, Shuffle, Sparkles,
+  Swords, Target, Trophy, Zap } from 'lucide-react'
+import { Board } from './Board.jsx'
+import { PageTitle } from './Overview.jsx'
+import puzzles from './puzzles.json'
+import { dailyGoal, matches, phases, pickPuzzle, puzzleRecord, themeGroups, themes, today } from './puzzle-data.mjs'
+
+const phaseIcons = { opening: Zap, middlegame: Swords, endgame: Crown }
+
+function toMove(uci) {
+  return { from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }
+}
+
+export function filterName(filter) {
+  if (!filter || filter.kind === 'mix') return 'Rated training'
+  return phases[filter.value]?.label || themes[filter.value]?.label || filter.value
+}
+
+export function PuzzleHome({ record, onStart }) {
+  const stats = puzzleRecord(record)
+  const day = stats.days[today()] || { ok: 0, n: 0 }
+  const accuracy = stats.attempts ? Math.round(stats.solved / stats.attempts * 100) : null
+  const counts = useMemo(() => {
+    const result = {}
+    for (const puzzle of puzzles) for (const theme of puzzle[4].split(' ')) result[theme] = (result[theme] || 0) + 1
+    return result
+  }, [])
+  return <>
+    <PageTitle title="Puzzles" subtitle={puzzles.length.toLocaleString() + ' rated puzzles from real games, matched to your level.'} />
+    <div className="stats puzzle-stats">
+      <div className="panel stat"><span className="stat-icon"><Trophy size={20} /></span><div><strong>{stats.rating}</strong><span>Puzzle rating</span></div></div>
+      <div className="panel stat"><span className="stat-icon"><Target size={20} /></span><div><strong>{Math.min(day.n, dailyGoal)} / {dailyGoal}</strong><span>Today’s goal</span></div>
+        <div className="goal-ring" style={{ '--goal': Math.min(1, day.n / dailyGoal) }} /></div>
+      <div className="panel stat"><span className="stat-icon"><Flame size={20} /></span><div><strong>{stats.streak}</strong><span>Streak · best {stats.best}</span></div></div>
+      <div className="panel stat"><span className="stat-icon"><Sparkles size={20} /></span><div><strong>{accuracy === null ? '—' : accuracy + '%'}</strong><span>{stats.attempts} solved or tried</span></div></div>
+    </div>
+    <section className="panel puzzle-hero">
+      <div>
+        <div className="topic-label"><Shuffle size={16} /> Adaptive mix</div>
+        <h2>Rated training</h2>
+        <p>Puzzles from every phase, picked close to your rating. Your rating rises as you solve them.</p>
+      </div>
+      <button className="button primary large" onClick={() => onStart({ kind: 'mix' })}><Puzzle size={18} /> Start solving <ArrowRight size={16} /></button>
+    </section>
+    <h2 className="section-title">By game phase</h2>
+    <div className="phase-grid">{Object.entries(phases).map(([id, phase]) => {
+      const Icon = phaseIcons[id]
+      const own = stats.themes[id]
+      return <button key={id} className={'panel phase-card ' + id} onClick={() => onStart({ kind: 'phase', value: id })}>
+        <span className="phase-icon"><Icon size={22} /></span>
+        <h3>{phase.label}</h3>
+        <p>{phase.text}</p>
+        <span className="phase-meta">{counts[id]} puzzles{own ? ' · ' + Math.round(own.ok / own.n * 100) + '% solved' : ''}</span>
+      </button>
+    })}</div>
+    {themeGroups.map(group => <section key={group.label}>
+      <h2 className="section-title">{group.label}</h2>
+      <div className="theme-grid">{group.themes.filter(theme => counts[theme]).map(theme => {
+        const own = stats.themes[theme]
+        const share = own ? own.ok / own.n : 0
+        return <button key={theme} className="theme-tile" onClick={() => onStart({ kind: 'theme', value: theme })} title={themes[theme].text}>
+          <strong>{themes[theme].label}</strong>
+          <small>{own ? own.ok + ' of ' + own.n + ' solved' : counts[theme] + ' puzzles'}</small>
+          <span className="theme-bar"><span style={{ width: share * 100 + '%' }} /></span>
+        </button>
+      })}</div>
+    </section>)}
+  </>
+}
+
+export function PuzzleSession({ filter, record, onRecord, onBack }) {
+  const stats = puzzleRecord(record)
+  const [puzzle, setPuzzle] = useState(() => pickPuzzle(puzzles, filter, stats.rating, stats.log))
+  const [state, setState] = useState(null)
+  const [hint, setHint] = useState(0)
+  const [result, setResult] = useState(null)
+  const timers = useRef([])
+  const recorded = useRef(false)
+  const retrying = useRef(false)
+  const solution = puzzle ? puzzle[2].split(' ') : []
+  const orientation = puzzle ? (puzzle[1].split(' ')[1] === 'w' ? 'b' : 'w') : 'w'
+
+  function later(fn, delay) {
+    timers.current.push(setTimeout(fn, delay))
+  }
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
+
+  // Start: show the position, then play the opponent's move that sets up the puzzle.
+  useEffect(() => {
+    if (!puzzle) return
+    timers.current.forEach(clearTimeout)
+    timers.current = []
+    recorded.current = false
+    setHint(0)
+    setResult(null)
+    setState({ fen: puzzle[1], ply: 0, last: [], status: 'intro', mark: null, failed: false })
+    later(() => setState(previous => advance(previous, 0)), 650)
+  }, [puzzle])
+
+  function advance(previous, ply) {
+    const chess = new Chess(previous.fen)
+    const move = chess.move(toMove(solution[ply]))
+    return { ...previous, fen: chess.fen(), ply: ply + 1, last: [move.from, move.to], status: 'play', mark: null }
+  }
+
+  function finish(won) {
+    if (recorded.current) return
+    recorded.current = true
+    if (retrying.current) {
+      setResult({ won, change: 0, retry: true })
+      return
+    }
+    const before = stats.rating
+    const next = onRecord(puzzle, won)
+    setResult({ won, change: next.rating - before })
+  }
+
+  function play(move) {
+    if (!state || state.status !== 'play') return
+    const expected = solution[state.ply]
+    const mates = new Chess(move.after).isCheckmate()
+    if (move.lan === expected || mates) {
+      const ply = state.ply + 1
+      const done = ply >= solution.length || mates
+      setHint(0)
+      setState({ ...state, fen: move.after, ply, last: [move.from, move.to], status: done ? 'solved' : 'reply', mark: { square: move.to, cls: 'best' } })
+      if (done) finish(!state.failed && hint === 0)
+      else later(() => setState(previous => ({ ...advance(previous, ply), status: 'play' })), 420)
+    } else {
+      setState({ ...state, fen: move.after, last: [move.from, move.to], status: 'wrong', mark: { square: move.to, cls: 'mistake' }, failed: true, retry: state })
+      if (!recorded.current) finish(false)
+      later(() => setState(previous => previous.retry ? { ...previous.retry, failed: true, status: 'play', mark: null } : previous), 700)
+    }
+  }
+
+  function showSolution() {
+    if (!state) return
+    if (!recorded.current) finish(false)
+    let current = { ...state, failed: true, status: 'showing' }
+    setState(current)
+    solution.slice(state.ply).forEach((_, index) => later(() => setState(previous => {
+      const next = advance(previous, previous.ply)
+      return { ...next, status: next.ply >= solution.length ? 'shown' : 'showing' }
+    }), 550 * (index + 1)))
+  }
+
+  function nextPuzzle() {
+    const latest = puzzleRecord(record)
+    retrying.current = false
+    setPuzzle(pickPuzzle(puzzles, filter, latest.rating, latest.log, puzzle?.[0]))
+  }
+
+  useEffect(() => {
+    function onKey(event) {
+      if (document.querySelector('dialog[open]')) return
+      if ((event.key === 'Enter' || event.key === 'ArrowRight') && state && ['solved', 'shown'].includes(state.status)) {
+        event.preventDefault()
+        nextPuzzle()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  if (!puzzle) return <>
+    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> All puzzles</button>
+    <PageTitle title={filterName(filter)} subtitle="No puzzles match this selection." />
+  </>
+
+  const expected = state && state.status === 'play' ? solution[state.ply] : null
+  const toMoveColor = orientation === 'w' ? 'White' : 'Black'
+  const done = state && ['solved', 'shown'].includes(state.status)
+  const puzzleThemes = puzzle[4].split(' ').filter(theme => themes[theme])
+  const phase = ['opening', 'middlegame', 'endgame'].find(name => puzzle[4].includes(name))
+  const movesLeft = Math.ceil((solution.length - 1) / 2)
+
+  return <>
+    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> All puzzles</button>
+    <PageTitle title={filterName(filter)} subtitle={'Puzzle rating ' + stats.rating + ' · streak ' + stats.streak} />
+    <div className="study-grid">
+      <Board fen={state?.fen || puzzle[1]} orientation={orientation} last={state?.last || []}
+        onMove={state?.status === 'play' ? play : undefined} label="Puzzle chessboard" badge={state?.mark}
+        highlights={expected && hint >= 1 ? [expected.slice(0, 2)] : []}
+        arrows={expected && hint >= 2 ? [{ from: expected.slice(0, 2), to: expected.slice(2, 4), color: '#f2be3f' }] : []} />
+      <div className="study-side">
+        <section className={'panel section-panel puzzle-panel ' + (state?.status || '')}>
+          <div className="puzzle-turn">
+            <span className={'turn-dot ' + orientation} />
+            <div>
+              <h2>{done ? (state.status === 'solved' && !state.failed && result?.won ? 'Solved!' : state.status === 'solved' ? 'Solved with help' : 'Solution shown')
+                : state?.status === 'wrong' ? 'Not this move' : state?.status === 'intro' ? 'Get ready…' : 'Your turn'}</h2>
+              <p>{done ? 'Press Enter or → for the next puzzle.'
+                : state?.status === 'wrong' ? 'That move doesn’t work. Look again.'
+                : 'Find the best move for ' + toMoveColor + (movesLeft > 1 ? ' · ' + movesLeft + ' moves to find' : '') + '.'}</p>
+            </div>
+          </div>
+          {result && !result.retry && <div className={'rating-change ' + (result.change >= 0 ? 'up' : 'down')}>
+            <Trophy size={16} /> {stats.rating} <strong>{result.change >= 0 ? '+' + result.change : '−' + Math.abs(result.change)}</strong>
+          </div>}
+          <div className="actions">
+            {done ? <button className="button primary" onClick={nextPuzzle}>Next puzzle <ArrowRight size={16} /></button> : <>
+              <button className="button secondary" onClick={() => setHint(Math.min(2, hint + 1))} disabled={state?.status !== 'play' || hint >= 2}>
+                <Lightbulb size={16} /> {hint === 0 ? 'Hint' : 'Show the move'}</button>
+              <button className="button ghost" onClick={showSolution} disabled={!state || !['play', 'wrong'].includes(state.status)}><Eye size={16} /> Solution</button>
+            </>}
+            {done && <button className="button ghost" onClick={() => { retrying.current = true; setPuzzle([...puzzle]) }}><RotateCcw size={15} /> Retry</button>}
+          </div>
+        </section>
+        <section className="panel section-panel puzzle-info">
+          <div className="info-row"><span>Puzzle rating</span><strong>{done ? puzzle[3] : 'Hidden until solved'}</strong></div>
+          <div className="info-row"><span>Phase</span><strong>{phases[phase]?.label || '—'}</strong></div>
+          {puzzle[5] && <div className="info-row"><span>Opening</span><strong>{puzzle[5]}</strong></div>}
+          <div className="info-row themes-row"><span>Themes</span>
+            <div className="chips">{done ? puzzleThemes.map(theme => <span key={theme} className="chip">{themes[theme].label}</span>)
+              : <span className="chip muted-chip">Revealed after solving</span>}</div></div>
+          <small className="credit">Puzzle {puzzle[0]} from the Lichess puzzle database (CC0).</small>
+        </section>
+      </div>
+    </div>
+  </>
+}

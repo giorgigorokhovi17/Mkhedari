@@ -1,0 +1,245 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Chess } from 'chess.js'
+import { ClassIcon } from './classes.jsx'
+
+const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
+const assets = import.meta.env.BASE_URL
+const pieceImage = piece => assets + 'pieces/' + piece.color + piece.type.toUpperCase() + '.svg'
+
+function squareXY(square, orientation) {
+  const file = square.charCodeAt(0) - 97
+  const rank = Number(square[1]) - 1
+  return orientation === 'w' ? { x: file, y: 7 - rank } : { x: 7 - file, y: rank }
+}
+
+function squareAt(x, y, orientation) {
+  if (x < 0 || x > 7 || y < 0 || y > 7) return null
+  return orientation === 'w' ? 'abcdefgh'[x] + (8 - y) : 'abcdefgh'[7 - x] + (y + 1)
+}
+
+const distance = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0)) + Math.abs(Number(a[1]) - Number(b[1]))
+
+// Keep each piece's identity between positions so it can slide from its old square to its new one.
+let nextPieceId = 1
+function trackPieces(previous, chess) {
+  const pool = previous.filter(piece => !piece.gone)
+  const result = []
+  const pending = []
+  for (const piece of chess.board().flat().filter(Boolean)) {
+    const index = pool.findIndex(old => old.square === piece.square && old.color === piece.color && old.type === piece.type)
+    if (index >= 0) result.push({ ...piece, id: pool.splice(index, 1)[0].id })
+    else pending.push(piece)
+  }
+  for (const piece of pending) {
+    let candidates = pool.filter(old => old.color === piece.color && old.type === piece.type)
+    if (!candidates.length) candidates = pool.filter(old => old.color === piece.color && old.type === 'p')
+    const match = candidates.sort((a, b) => distance(a.square, piece.square) - distance(b.square, piece.square))[0]
+    if (match) {
+      pool.splice(pool.indexOf(match), 1)
+      result.push({ ...piece, id: match.id })
+    } else result.push({ ...piece, id: nextPieceId++, fresh: previous.length > 0 })
+  }
+  for (const old of pool) result.push({ ...old, gone: true })
+  return result
+}
+
+function arrowShape(from, to, orientation) {
+  const a = squareXY(from, orientation)
+  const b = squareXY(to, orientation)
+  const x1 = a.x * 100 + 50
+  const y1 = a.y * 100 + 50
+  const length = Math.hypot(b.x * 100 - a.x * 100, b.y * 100 - a.y * 100)
+  const angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI
+  const tip = length - 8
+  const head = 36
+  const shaft = 8
+  const wing = 22
+  const points = [[18, -shaft], [tip - head, -shaft], [tip - head, -wing], [tip, 0], [tip - head, wing], [tip - head, shaft], [18, shaft]]
+  return { points: points.map(point => point.join(',')).join(' '), transform: 'translate(' + x1 + ' ' + y1 + ') rotate(' + angle + ')' }
+}
+
+export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Chessboard', arrows = [], badge = null, highlights = [] }) {
+  const chess = useMemo(() => new Chess(fen), [fen])
+  const tracked = useRef({ fen: null, pieces: [] })
+  if (tracked.current.fen !== fen) tracked.current = { fen, pieces: trackPieces(tracked.current.pieces, chess) }
+  const pieces = tracked.current.pieces
+  const area = useRef(null)
+  const dropped = useRef(null)
+  const rightStart = useRef(null)
+  const [selection, setSelection] = useState(null)
+  const [promotion, setPromotion] = useState(null)
+  const [drag, setDrag] = useState(null)
+  const [marks, setMarks] = useState(null)
+  const active = selection?.fen === fen && onMove ? selection.square : null
+  const choices = active ? chess.moves({ square: active, verbose: true }) : []
+  const userMarks = marks?.fen === fen ? marks : { arrows: [], circles: [] }
+  const ranks = orientation === 'w' ? '87654321' : '12345678'
+  const files = orientation === 'w' ? 'abcdefgh' : 'hgfedcba'
+  const checked = chess.inCheck() ? chess.board().flat().find(piece => piece?.type === 'k' && piece.color === chess.turn())?.square : null
+
+  useEffect(() => {
+    if (dropped.current && dropped.current.fen !== fen) dropped.current = null
+  }, [fen])
+
+  function play(move) {
+    setSelection(null)
+    setPromotion(null)
+    onMove(move)
+  }
+
+  function attempt(from, to) {
+    const options = chess.moves({ square: from, verbose: true }).filter(move => move.to === to)
+    if (options.length > 1) setPromotion({ fen, options, to })
+    else if (options.length === 1) play(options[0])
+    return options.length > 0
+  }
+
+  // Keyboard path: select a piece, then a destination.
+  function choose(square) {
+    if (active && attempt(active, square)) return
+    if (chess.get(square)?.color === chess.turn() && active !== square) {
+      setSelection({ fen, square })
+      setPromotion(null)
+    } else {
+      setSelection(null)
+      setPromotion(null)
+    }
+  }
+
+  function locate(event) {
+    const rect = area.current.getBoundingClientRect()
+    const x = event.clientX - rect.left
+    const y = event.clientY - rect.top
+    return { x, y, size: rect.width / 8, square: squareAt(Math.floor(x / rect.width * 8), Math.floor(y / rect.height * 8), orientation) }
+  }
+
+  function pointerDown(event) {
+    const point = locate(event)
+    if (event.button === 2) {
+      rightStart.current = point.square
+      return
+    }
+    if (event.button !== 0) return
+    setMarks(null)
+    if (!onMove || promotion?.fen === fen || !point.square) return
+    if (active && active !== point.square && attempt(active, point.square)) return
+    const piece = chess.get(point.square)
+    if (piece && piece.color === chess.turn()) {
+      setSelection({ fen, square: point.square })
+      const id = pieces.find(item => !item.gone && item.square === point.square)?.id
+      setDrag({ id, from: point.square, startX: point.x, startY: point.y, x: point.x, y: point.y, size: point.size,
+        over: point.square, moved: false, wasSelected: active === point.square })
+      area.current.setPointerCapture?.(event.pointerId)
+    } else {
+      setSelection(null)
+    }
+  }
+
+  function pointerMove(event) {
+    if (!drag) return
+    const point = locate(event)
+    const moved = drag.moved || Math.hypot(point.x - drag.startX, point.y - drag.startY) > 4
+    setDrag({ ...drag, x: point.x, y: point.y, over: point.square, moved })
+  }
+
+  function pointerUp(event) {
+    const point = locate(event)
+    if (event.button === 2) {
+      const start = rightStart.current
+      rightStart.current = null
+      if (!start || !point.square) return
+      setMarks(previous => {
+        const current = previous?.fen === fen ? previous : { fen, arrows: [], circles: [] }
+        if (start === point.square) {
+          const circles = current.circles.includes(start) ? current.circles.filter(item => item !== start) : [...current.circles, start]
+          return { ...current, circles }
+        }
+        const key = start + point.square
+        const exists = current.arrows.some(arrow => arrow.from + arrow.to === key)
+        return { ...current, arrows: exists ? current.arrows.filter(arrow => arrow.from + arrow.to !== key)
+          : [...current.arrows, { from: start, to: point.square }] }
+      })
+      return
+    }
+    if (!drag) return
+    setDrag(null)
+    if (drag.moved) {
+      if (point.square && point.square !== drag.from) {
+        dropped.current = { id: drag.id, fen }
+        if (!attempt(drag.from, point.square)) dropped.current = null
+      }
+    } else if (drag.wasSelected) setSelection(null)
+  }
+
+  const legalTargets = drag?.moved ? chess.moves({ square: drag.from, verbose: true }).map(move => move.to) : null
+  const promoting = onMove && promotion?.fen === fen ? promotion : null
+  const promoteXY = promoting ? squareXY(promoting.to, orientation) : null
+
+  return <div className="board-frame">
+    <div className={'board-area' + (onMove ? ' interactive' : '') + (drag?.moved ? ' dragging' : '')} ref={area}
+      onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}
+      onPointerCancel={() => setDrag(null)} onContextMenu={event => event.preventDefault()}>
+      <div className="board" aria-label={label}>
+        {[...ranks].flatMap((rank, row) => [...files].map((file, column) => {
+          const square = file + rank
+          const piece = chess.get(square)
+          const possible = choices.some(move => move.to === square)
+          const className = ['square', (row + column) % 2 ? 'dark' : 'light',
+            last.includes(square) && 'last', active === square && 'selected', possible && 'possible',
+            possible && piece && 'capture', checked === square && 'check', highlights.includes(square) && 'hint',
+            drag?.moved && drag.over === square && legalTargets?.includes(square) && 'drop-target',
+            onMove && piece?.color === chess.turn() && 'movable'].filter(Boolean).join(' ')
+          const contents = <>
+            {!column && <span className="rank" aria-hidden="true">{rank}</span>}
+            {row === 7 && <span className="file" aria-hidden="true">{file}</span>}
+          </>
+          const name = square + (piece ? ' ' + (piece.color === 'w' ? 'white ' : 'black ') + pieceNames[piece.type] : '')
+          return onMove
+            ? <button type="button" key={square} className={className} aria-label={name}
+              onClick={event => { if (event.detail === 0) choose(square) }}>{contents}</button>
+            : <div key={square} className={className} title={name}>{contents}</div>
+        }))}
+      </div>
+      <div className="pieces" aria-hidden="true">
+        {pieces.map(piece => {
+          const { x, y } = squareXY(piece.square, orientation)
+          const dragging = drag?.moved && drag.id === piece.id && !piece.gone
+          const style = dragging
+            ? { transform: 'translate(' + (drag.x - drag.size / 2) + 'px, ' + (drag.y - drag.size / 2) + 'px) scale(1.12)', transition: 'none' }
+            : { transform: 'translate(' + x * 100 + '%, ' + y * 100 + '%)' }
+          if (!dragging && dropped.current?.id === piece.id && dropped.current.fen !== fen) style.transition = 'none'
+          const className = 'piece' + (piece.gone ? ' gone' : '') + (piece.fresh ? ' fresh' : '') + (dragging ? ' lifted' : '')
+          return <img key={piece.id} className={className} style={style} src={pieceImage(piece)} alt="" draggable="false" />
+        })}
+      </div>
+      {(arrows.length > 0 || userMarks.arrows.length > 0 || userMarks.circles.length > 0) &&
+        <svg className="arrows" viewBox="0 0 800 800" aria-hidden="true">
+          {userMarks.circles.map(square => {
+            const { x, y } = squareXY(square, orientation)
+            return <circle key={'c' + square} cx={x * 100 + 50} cy={y * 100 + 50} r="44" className="mark-circle" />
+          })}
+          {[...arrows, ...userMarks.arrows.map(arrow => ({ ...arrow, color: '#f0a43a' }))].map((arrow, index) => {
+            const shape = arrowShape(arrow.from, arrow.to, orientation)
+            return <polygon key={index} points={shape.points} transform={shape.transform} fill={arrow.color || '#7fb24f'} opacity=".82" />
+          })}
+        </svg>}
+      {badge && (() => {
+        const { x, y } = squareXY(badge.square, orientation)
+        return <div className="square-badge" style={{ left: 'calc(' + (x + 1) * 12.5 + '% - 15px)', top: 'calc(' + y * 12.5 + '% - 9px)' }}>
+          <ClassIcon cls={badge.cls} size={26} />
+        </div>
+      })()}
+      {promoting && <div className="promotion" aria-label="Choose promotion"
+        style={{ left: promoteXY.x * 12.5 + '%', [promoteXY.y === 0 ? 'top' : 'bottom']: 0 }}
+        onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}>
+        {['q', 'n', 'r', 'b'].map(type => {
+          const move = promoting.options.find(option => option.promotion === type)
+          return move && <button key={type} type="button" aria-label={pieceNames[type]} onClick={() => play(move)}>
+            <img src={pieceImage({ color: chess.turn(), type })} alt="" draggable="false" />
+          </button>
+        })}
+        <button type="button" className="promotion-cancel" aria-label="Cancel" onClick={() => setPromotion(null)}>✕</button>
+      </div>}
+    </div>
+  </div>
+}

@@ -1,0 +1,80 @@
+# Mkhedari
+
+*მხედრის კვალი: ისწავლე შენი თამაშებიდან*
+
+Mkhedari is a local desktop app for improving at chess through finished games. It imports your public Chess.com archive by username, scans the games with Stockfish, and makes practice positions from decisions that changed the evaluation.
+
+## Run from source
+
+Install Node.js 24 or newer and pnpm, then run the following from this folder.
+
+```powershell
+corepack pnpm install
+corepack pnpm start
+```
+
+On Windows, after installing the dependencies you can also double-click **Start Mkhedari.cmd**.
+
+Use **Import games** and enter your Chess.com username. Choose a game to analyze individually or use **Analyze games** to run through the queue. **Try a sample** opens a built-in game and runs its analysis immediately.
+
+## Build the Windows app
+
+```powershell
+corepack pnpm dist
+```
+
+The Windows downloads in `release/` are `Mkhedari-Setup-<version>.exe`, an installer that adds Start menu and desktop shortcuts and an uninstaller, and `Mkhedari-Portable-<version>.exe`, which runs without installing. The builds aren't code-signed, so Windows SmartScreen may warn the first time you run one. To regenerate the desktop and in-app icons after editing `branding/mkhedari-icon.png`, run `corepack pnpm icon`.
+
+On Windows the app uses its own title bar with the native minimize, maximize and close buttons. On Windows 11 the title bar and sidebar use the Mica backdrop. Import and analysis progress shows on the taskbar button. The window remembers its size and position, and opening the app a second time switches to the running window.
+
+Keyboard shortcuts: **Ctrl+1** to **Ctrl+6** switch sections, and **Ctrl+I** opens Import games.
+
+## Update the Windows app
+
+Install version 0.1.1 or later once using the Windows installer. For future releases, choose **Check for updates** in the sidebar, then **Download update** and **Restart and update**. Your saved study progress carries over. Portable and source builds use manual updates.
+
+To ship an update, increase the version in `package.json` and run `corepack pnpm dist`. Create a stable release with the matching `v<version>` tag in [Mkhedari on GitHub](https://github.com/giorgigorokhovi17/Mkhedari). Attach `latest.yml`, `Mkhedari-Setup-<version>.exe`, and its `.blockmap` from the same build. Publish the release after all files are attached. You can also attach the portable `.exe` as a separate download.
+
+## Fair play and security
+
+Mkhedari is a study tool for finished games. It is built so it cannot help during a game you are playing.
+
+- **Finished games only.** Stockfish analyzes a game only if the app imported it from Chess.com's public archive or confirms it there: the game must be finished, with the same moves, at the same game link. Practice positions are checked with the engine only if they occur in such a game. There is no way to enter a position or paste a game.
+- **Read-only, public data.** The app reads Chess.com's public Published-Data API, one request at a time. It never signs in, never stores a password, never plays or sends moves, and never contacts the Chess.com website. Mkhedari is not affiliated with Chess.com.
+- **Locked-down app.** The installed app has no DevTools or menu, refuses remote-debugging and inspector flags, denies all browser permissions (camera, microphone, notifications, and so on), blocks navigation, new windows, and webviews, and runs its page sandboxed with context isolation. Electron fuses disable `NODE_OPTIONS` and `--inspect`, and the app loads only from its packaged archive.
+
+Using engine help in a game you are playing breaks [Chess.com's Fair Play Policy](https://www.chess.com/legal/fair-play). Review your games after they end.
+
+## What you can study
+
+- Replay a whole game with an evaluation for each move. Jump to the largest turning points and compare the moves and likely replies on the board.
+- Retry key positions with optional hints. Solved positions return on a spaced schedule, and missed positions come back sooner.
+- See which themes repeat across your games and which openings you have played most often.
+- Follow a daily plan on the Overview: due mistakes, ten puzzles, an opening line, and an endgame technique.
+- Solve 4,400 rated puzzles from the Lichess database, by game phase (opening, middlegame, endgame) or by theme (forks, pins, mates, and more). Your puzzle rating adapts as you solve.
+- Learn and replay twelve guided opening lines for White and Black.
+- Practice endgame technique: basic mates, the ladder mate, the rule of the square, escorting a pawn, the Lucena position, and the Philidor defense.
+
+An import finds up to 25 recent standard games across the six newest available archive months. Repeated imports keep the games already saved and add newly found games. The app contacts Chess.com to sync games and GitHub Releases when you check for updates. Game history, puzzle progress, lessons, and reviews are saved to `study.json` (with a `.bak` copy) in the app’s profile folder, so the tracked account is remembered between launches. When the app opens, it quietly syncs new games for the tracked account.
+
+The engine scans every position with a limited node budget and returns up to five confirmed turning points. Its themes are based on the engine lines and board state. Opening lessons cover one line per opening.
+
+## Checks
+
+```powershell
+corepack pnpm test
+corepack pnpm build
+corepack pnpm exec node scripts/smoke.mjs
+```
+
+The desktop smoke test uses a temporary profile. Add `--live` to verify import against Chess.com’s public archive.
+
+## License and sources
+
+Mkhedari is licensed under GPL-3.0-only. See [LICENSE](LICENSE).
+
+- [Chess.com Published Data API](https://www.chess.com/news/view/published-data-api) provides the public game archives.
+- [Stockfish.js 19.0.1](https://github.com/nmrugg/stockfish.js/tree/v19.0.1) provides the GPLv3 Stockfish engine and its corresponding source. Mkhedari uses the single-threaded lite engine.
+- [Lichess puzzle database](https://database.lichess.org/#puzzles) provides the bundled puzzles under CC0. Rebuild the set with `node scripts/build-puzzles.mjs <path to lichess_db_puzzle.csv.zst>`.
+- [Lichess chess-openings](https://github.com/lichess-org/chess-openings/tree/3ba6b20d31b2e6125cb0e6a2e792f400717d9d39) provides opening names and positions under CC0.
+- [Cburnett chess pieces](https://github.com/lichess-org/lila/blob/master/COPYING.md) by Colin M. L. Burnett are redistributed under GPLv2 or later.

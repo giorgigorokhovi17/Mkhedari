@@ -1,0 +1,171 @@
+import { Chess } from 'chess.js'
+import { isBookPosition } from './import.mjs'
+
+// Move-by-move review: classifies every move in a game and explains it in plain language.
+
+const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
+const pieceWord = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
+
+export function centipawns(score) {
+  if (score.type === 'mate') return (score.value > 0 ? 1 : -1) * (10000 - Math.min(999, Math.abs(score.value)))
+  return score.value
+}
+
+// Win probability (0–100) for the side the score belongs to.
+export function winPercent(score) {
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * centipawns(score))) - 1)
+}
+
+export function moveAccuracy(drop) {
+  return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669))
+}
+
+function material(chess, color) {
+  return chess.board().flat().filter(piece => piece?.color === color).reduce((sum, piece) => sum + values[piece.type], 0)
+}
+
+export function playLine(fen, pv, limit = 6) {
+  const chess = new Chess(fen)
+  const line = []
+  for (const uci of (pv || []).slice(0, limit)) {
+    try { line.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })) }
+    catch { break }
+  }
+  return line
+}
+
+// Net material change for `color` along the first plies of a line.
+function lineMaterial(fen, pv, color, plies) {
+  const start = new Chess(fen)
+  const line = playLine(fen, pv, plies)
+  if (!line.length) return { change: 0, line }
+  const end = new Chess(line.at(-1).after)
+  const them = color === 'w' ? 'b' : 'w'
+  const change = (material(end, color) - material(start, color)) - (material(end, them) - material(start, them))
+  return { change, line }
+}
+
+function biggestCapture(line, byColor) {
+  return line.filter(move => move.color === byColor && move.captured)
+    .sort((first, second) => values[second.captured] - values[first.captured])[0]
+}
+
+// A piece left where the opponent can take it for less than it is worth.
+function isSacrifice(move) {
+  if (move.piece === 'p' || move.piece === 'k') return false
+  const chess = new Chess(move.after)
+  const attackers = chess.attackers(move.to, chess.turn())
+  if (!attackers.length) return false
+  if ((move.captured ? values[move.captured] : 0) >= values[move.piece]) return false
+  const defended = chess.attackers(move.to, move.color).length > 0
+  const cheapest = Math.min(...attackers.map(square => values[chess.get(square).type] || 99))
+  return !defended || cheapest < values[move.piece]
+}
+
+function scoreText(score) {
+  if (score.type === 'mate') return (score.value > 0 ? '+' : '−') + 'M' + Math.abs(score.value)
+  return (score.value >= 0 ? '+' : '−') + (Math.abs(score.value) / 100).toFixed(1)
+}
+
+function classify({ move, drop, best, before, after, inBook, legal }) {
+  if (legal === 1) return 'forced'
+  if (inBook) return 'book'
+  if (best === move.lan || drop <= 0.6) {
+    const balanced = winPercent(before) > 15 && winPercent(before) < 97
+    return balanced && drop <= 1.5 && isSacrifice(move) ? 'brilliant' : 'best'
+  }
+  const matedBefore = before.type === 'mate' && before.value < 0
+  if (after.type === 'mate' && after.value < 0 && !matedBefore) return 'blunder'
+  if (before.type === 'mate' && before.value > 0 && before.value <= 3 && !(after.type === 'mate' && after.value > 0)) return 'miss'
+  if (drop <= 2.5) return 'excellent'
+  if (drop <= 6) return 'good'
+  if (drop <= 11) return 'inaccuracy'
+  if (winPercent(after) >= 55) return 'miss'
+  if (drop <= 22) return 'mistake'
+  return 'blunder'
+}
+
+function explain({ move, cls, bestSan, bestPv, replyPv, before, after }) {
+  const san = move.san
+  const them = move.color === 'w' ? 'b' : 'w'
+  if (new Chess(move.after).isCheckmate()) return 'Checkmate — the game is over.'
+  if (cls === 'forced') return 'This was the only legal move.'
+  if (cls === 'book') return 'A known move from opening theory.'
+
+  if (['brilliant', 'best', 'excellent', 'good'].includes(cls)) {
+    let why = ''
+    if (cls === 'brilliant') why = 'It offers the ' + pieceWord[move.piece] + ', and taking it does not work for the opponent.'
+    else if (after.type === 'mate' && after.value > 0) why = 'It forces mate in ' + after.value + '.'
+    else if (move.captured) why = 'It wins the ' + pieceWord[move.captured] + (san.includes('+') ? ' with check.' : '.')
+    else if (san.startsWith('O-O')) why = 'Castling brings the king to safety and connects the rooks.'
+    else if (san.includes('+')) why = 'It checks the king and keeps the initiative.'
+    else if (move.promotion) why = 'It promotes the pawn to a ' + pieceWord[move.promotion] + '.'
+    else if (['n', 'b'].includes(move.piece) && /[18]/.test(move.from[1]) && Number(move.before.split(' ')[5]) <= 12) {
+      why = 'It develops a piece toward the center.'
+    }
+    const fallback = {
+      brilliant: 'A strong sacrifice.',
+      best: 'This is the move Stockfish picks in this position.',
+      excellent: 'A strong move, very close to the engine’s top choice.',
+      good: 'A solid move that keeps the balance of the position.'
+    }[cls]
+    const extra = cls !== 'best' && cls !== 'brilliant' && bestSan ? ' Stockfish slightly preferred ' + bestSan + '.' : ''
+    return (why || fallback) + extra
+  }
+
+  const replies = playLine(move.after, replyPv, 4)
+  let why = ''
+  if (after.type === 'mate' && after.value < 0) {
+    why = 'It allows mate in ' + Math.abs(after.value) + (replies[0] ? ', starting with ' + replies[0].san : '') + '.'
+  } else if (before.type === 'mate' && before.value > 0) {
+    why = 'It misses a forced mate in ' + before.value + '.'
+  } else {
+    const lost = lineMaterial(move.after, replyPv, move.color, 4)
+    const won = lineMaterial(move.before, bestPv, move.color, 5)
+    const taken = biggestCapture(lost.line, them)
+    if (replies[0]?.captured && replies[0].to === move.to && lost.change <= -2) {
+      why = 'It leaves the ' + pieceWord[move.piece] + ' to be taken by ' + replies[0].san + '.'
+    } else if (lost.change <= -2 && taken) {
+      why = 'After ' + replies[0].san + ', you lose the ' + pieceWord[taken.captured] + '.'
+    } else if (won.change >= 2 && bestSan) {
+      why = bestSan + ' would have won material.'
+    } else if (replies[0]) {
+      why = 'It lets the opponent play ' + replies[0].san + ', and the evaluation goes from ' + scoreText(before) + ' to ' + scoreText(after) + '.'
+    }
+  }
+  const fallback = { inaccuracy: 'There was a more precise move.', mistake: 'This lets the advantage slip.', miss: 'A winning chance was missed here.', blunder: 'This seriously damages the position.' }[cls]
+  return (why || fallback) + (bestSan ? ' Best was ' + bestSan + '.' : '')
+}
+
+// `raws[ply]` is Stockfish's line for the position before move `ply`, scored for the side to move.
+export function reviewMoves(history, raws) {
+  const review = []
+  const drops = { w: [], b: [] }
+  let inBook = true
+  for (const [ply, move] of history.entries()) {
+    const line = raws[ply]
+    const next = raws[ply + 1]
+    const before = { type: line.type, value: line.value }
+    const after = { type: next.type, value: -next.value }
+    const drop = Math.max(0, winPercent(before) - winPercent(after))
+    drops[move.color].push(drop)
+    const best = line.pv[0] || null
+    const bestMove = best && best !== move.lan ? playLine(move.before, [best], 1)[0] : null
+    inBook = inBook && ply < 24 && isBookPosition(move.after)
+    const cls = classify({ move, drop, best, before, after, inBook, legal: new Chess(move.before).moves().length })
+    const bestPv = line.pv.slice(0, 6)
+    const replyPv = next.pv.slice(0, 5)
+    review.push({
+      ply, san: move.san, lan: move.lan, color: move.color, cls, drop: Math.round(drop * 10) / 10,
+      best: bestMove ? { uci: best, san: bestMove.san } : null,
+      bestPv, replyPv: [move.lan, ...replyPv],
+      text: explain({ move, cls, bestSan: bestMove?.san, bestPv, replyPv, before, after })
+    })
+  }
+  const accuracy = {}
+  for (const side of ['w', 'b']) {
+    accuracy[side] = drops[side].length
+      ? Math.round(drops[side].reduce((sum, drop) => sum + moveAccuracy(drop), 0) / drops[side].length * 10) / 10 : null
+  }
+  return { moves: review, accuracy }
+}

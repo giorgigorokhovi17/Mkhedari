@@ -1,0 +1,100 @@
+{
+  "name": "chess-study",
+  "version": "0.1.1",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "main": "desktop/main.mjs",
+  "scripts": {
+    "start": "npm run build && electron .",
+    "build": "vite build --base=./",
+    "icon": "electron scripts/make-icon.cjs",
+    "dist": "npm run build && electron-builder --win --x64 --publish never",
+    "dist:dir": "npm run build && electron-builder --win --x64 --dir --publish never",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0",
+    "electron-updater": "6.8.12",
+    "lucide-react": "0.577.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "stockfish": "19.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "electron": "45.5.0",
+    "electron-builder": "^26.18.0",
+    "vite": "8.4.0"
+  },
+  "description": "Study your chess games with Stockfish",
+  "author": "Mkhedari",
+  "build": {
+    "appId": "com.chessstudy.app",
+    "productName": "Mkhedari",
+    "copyright": "GPL-3.0-only",
+    "publish": {
+      "provider": "github",
+      "owner": "giorgigorokhovi17",
+      "repo": "Mkhedari"
+    },
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "src/study-data.mjs",
+      "desktop/**",
+      "data/**",
+      "build/icon.png",
+      "package.json",
+      "!node_modules/stockfish/bin/stockfish-19.{js,wasm}",
+      "!node_modules/stockfish/bin/stockfish-19-single.{js,wasm}",
+      "!node_modules/stockfish/bin/stockfish-19-lite.{js,wasm}",
+      "!node_modules/stockfish/bin/stockfish-19-asm.js",
+      "!node_modules/{react,react-dom,lucide-react,scheduler}/**"
+    ],
+    "asarUnpack": [
+      "node_modules/stockfish/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mkhedari",
+      "license": "LICENSE",
+      "artifactName": "Mkhedari-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Mkhedari-Portable-${version}.${ext}"
+    },
+    "electronFuses": {
+      "runAsNode": true,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    }
+  }
+}

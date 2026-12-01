@@ -7,6 +7,7 @@ import { capitalize, colorName, PageTitle } from './Overview.jsx'
 import { endgames, lessons, topics } from './study-data.mjs'
 import { ClassIcon, moveClasses } from './classes.jsx'
 import { playSound, usePreferences } from './preferences.jsx'
+import { firstBlackOpening, lessonPuzzles, starterLessons } from './starter.mjs'
 
 function scoreLabel(score, color) {
   if (!score) return '—'
@@ -242,10 +243,19 @@ function gameDate(game) {
   return game.endTime ? new Date(game.endTime * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''
 }
 
-export function PracticeMenu({ games, reports, drills, attempts, due, job, progress, onAll, onOpen, onAnalyze, onImport, onSample }) {
+export function PracticeMenu({ games, reports, drills, attempts, due, coach, job, progress, onAll, onMode, onOpen, onAnalyze, onImport, onSample }) {
   const now = Date.now()
+  const mode = coach.mainTimeControl
+  const focus = coach.weaknessByMode[mode].find(item => item.source === 'games')
+  const reviewed = drills.filter(drill => drill.game.timeClass === mode)
+  const ready = reviewed.filter(drill => (attempts[drill.id]?.dueAt || 0) <= now).length
   return <>
     <PageTitle title="Practice" subtitle="Pick one of your games and replay the positions where you went wrong." />
+    {reviewed.length > 0 && <section className="panel practice-all">
+      <span className="stat-icon"><Target size={21} /></span><div><strong>{capitalize(mode)} review</strong>
+        <p>{ready} due{focus ? ` · Focus on ${focus.theme.toLowerCase()}` : ''}</p></div>
+      <button className="button primary" onClick={() => onMode(mode)}>Review {mode} <ArrowRight size={16} /></button>
+    </section>}
     {drills.length > 0 && <section className="panel practice-all">
       <span className="stat-icon"><Layers size={21} /></span>
       <div><strong>Mixed review</strong><p>{due} due across all games · {drills.length} saved positions</p></div>
@@ -297,7 +307,7 @@ export function PracticeWaiting({ game, report, progress, analyzing, busy, onAna
   </>
 }
 
-export function Practice({ drill, game, queue, attempts, onSelect, onRecord, onNext, onGame, onBack }) {
+export function Practice({ drill, game, mode, queue, attempts, onSelect, onRecord, onNext, onGame, onBack }) {
   const settings = usePreferences()
   const [hint, setHint] = useState(false)
   const [status, setStatus] = useState('')
@@ -370,7 +380,7 @@ export function Practice({ drill, game, queue, attempts, onSelect, onRecord, onN
 
   const ready = queue.filter(item => (attempts[item.id]?.dueAt || 0) <= Date.now()).length
   const index = queue.findIndex(item => item.id === drill.id)
-  const scopeName = game ? (game.timeClass === 'sample' ? game.opponent : 'vs. ' + game.opponent) : 'Mixed review'
+  const scopeName = game ? (game.timeClass === 'sample' ? game.opponent : 'vs. ' + game.opponent) : mode ? capitalize(mode) + ' review' : 'Mixed review'
   return <>
     <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> All games</button>
     <PageTitle title="Practice" subtitle={scopeName + ' · ' + ready + ' due · ' + queue.length + ' saved ' + (queue.length === 1 ? 'position' : 'positions')} />
@@ -405,47 +415,84 @@ export function Practice({ drill, game, queue, attempts, onSelect, onRecord, onN
   </>
 }
 
-export function Openings({ games, complete, onComplete, onPuzzles }) {
-  const [active, setActive] = useState(null)
-  const names = new Map()
-  for (const game of games) {
-    if (!game.opening || game.timeClass === 'sample') continue
-    const name = game.opening.name.split(':')[0]
-    const current = names.get(name) || { name, count: 0, losses: 0 }
-    current.count += 1
-    if (game.outcome === 'Loss') current.losses += 1
-    names.set(name, current)
-  }
-  const frequent = [...names.values()].sort((a, b) => b.count - a.count).slice(0, 5)
-  if (active) return <GuidedLesson key={active.id} lesson={active} backLabel="All openings" onBack={() => setActive(null)} onComplete={() => onComplete(active.id)} />
+const foundationLevels = ['starter', 'beginner']
+const experiencedLevels = ['club', 'advanced', 'expert']
+const allOpenings = [...lessons, firstBlackOpening]
+
+export function Openings({ coach, complete, initialLesson, onComplete, onPuzzles, onLearningPuzzles }) {
+  const [active, setActive] = useState(() => [...allOpenings, ...starterLessons].find(lesson => lesson.id === initialLesson))
+  const [learning, setLearning] = useState(() => initialLesson === 'learn' || initialLesson?.startsWith('learn-'))
+  const foundation = foundationLevels.includes(coach.level)
+  const experienced = experiencedLevels.includes(coach.level)
+  const next = starterLessons.find(lesson => !complete[lesson.id])
+  const firstLines = [lessons[0], firstBlackOpening]
+  const recommendations = experienced ? [...coach.openings.w.slice(0, 3), ...coach.openings.b.slice(0, 3)].map(opening => opening.lessonId) : []
+  if (active) return <GuidedLesson key={active.id} lesson={active} backLabel={active.exercises ? 'Learn chess' : 'All openings'}
+    onBack={() => setActive(null)} onComplete={() => onComplete(active.id)} onPractice={() => onLearningPuzzles(lessonPuzzles(active))} />
+
+  if (learning) return <>
+    <button className="button ghost back" onClick={() => setLearning(false)}><ArrowLeft size={16} /> All openings</button>
+    <PageTitle title="Learn chess" subtitle="Learn the rules on the board, then apply them in three puzzles." />
+    <LessonCards items={starterLessons} complete={complete} onSelect={setActive} recommended={next ? [next.id] : []} />
+  </>
+
+  const list = foundation ? lessons.filter(lesson => lesson.id !== lessons[0].id) : allOpenings
+  const rank = lesson => Number(recommendations.includes(lesson.id))
+  const cards = white => list.filter(lesson => lesson.white === white).sort((a, b) => rank(b) - rank(a))
 
   return <>
     <PageTitle title="Openings" subtitle="Learn the ideas behind common lines, then play them from memory." />
+    {foundation && <>
+      <section className="panel train-banner">
+        <span className="stat-icon"><BookOpen size={20} /></span>
+        <div><strong>Learn chess</strong><p>{next ? 'Next lesson · ' + next.name : 'Review the rules and opening principles.'}</p></div>
+        <button className="button primary" onClick={() => setLearning(true)}>Learn chess <ArrowRight size={16} /></button>
+      </section>
+      <h2 className="section-title">First opening lines</h2>
+      <LessonCards items={firstLines} complete={complete} onSelect={setActive} recommended={firstLines.map(lesson => lesson.id)} />
+    </>}
+    {experienced && ['w', 'b'].some(color => coach.openings[color].length) && <section className="panel section-panel repertoire">
+      <div className="section-head"><h2>Your repertoire</h2><TrendingUp size={19} /></div>
+      <div className="stats-columns">{['w', 'b'].filter(color => coach.openings[color].length).map(color => <div key={color}>
+        <h3>{colorName(color)}</h3>
+        {coach.openings[color].slice(0, 3).map(opening => <div className="repertoire-row" key={opening.name}>
+          <strong>{opening.name}</strong><small className="muted">{opening.played} played · {opening.Win} W / {opening.Draw} D / {opening.Loss} L</small>
+          <div className="actions">{opening.lessonId && <button className="button ghost" onClick={() => setActive(allOpenings.find(lesson => lesson.id === opening.lessonId))}>Study line</button>}
+            <button className="button ghost" onClick={onPuzzles}>Opening puzzles</button></div>
+        </div>)}
+      </div>)}</div>
+    </section>}
     <section className="panel train-banner">
       <span className="stat-icon"><Zap size={20} /></span>
       <div><strong>Opening puzzles</strong><p>Punish early mistakes and traps from real games.</p></div>
       <button className="button secondary" onClick={onPuzzles}>Solve opening puzzles <ArrowRight size={16} /></button>
     </section>
-    {!!frequent.length && <section className="panel section-panel repertoire">
-      <div className="section-head"><h2>From your games</h2><TrendingUp size={19} /></div>
-      <div className="opening-history">{frequent.map(opening => <div key={opening.name}><strong>{opening.name}</strong>
-        <span>{opening.count} played · {opening.losses} lost</span></div>)}</div>
-    </section>}
     <h2 className="section-title">Play as White</h2>
-    <LessonCards items={lessons.filter(lesson => lesson.white)} complete={complete} onSelect={setActive} />
+    <LessonCards items={cards(true)} complete={complete} onSelect={setActive} recommended={recommendations} />
     <h2 className="section-title">Play as Black</h2>
-    <LessonCards items={lessons.filter(lesson => !lesson.white)} complete={complete} onSelect={setActive} />
+    <LessonCards items={cards(false)} complete={complete} onSelect={setActive} recommended={recommendations} />
   </>
 }
 
-export function Endgames({ complete, onComplete, onPuzzles }) {
-  const [active, setActive] = useState(null)
+export function Endgames({ coach, complete, initialLesson, onComplete, onPuzzles }) {
+  const [active, setActive] = useState(() => endgames.find(lesson => lesson.id === initialLesson))
+  const experienced = experiencedLevels.includes(coach.level)
+  const groups = experienced ? ['Rook endgames', 'Pawn endgames', 'Basic checkmate'] : ['Basic checkmate', 'Pawn endgames', 'Rook endgames']
+  const recommended = experienced ? ['lucena', 'philidor'] : ['rook-mate', 'queen-mate', 'ladder-mate', 'square-rule']
+  const weakness = coach.weaknesses.find(item => item.theme === 'Endgame decisions' && item.mode === coach.mainTimeControl)
+    || coach.weaknesses.find(item => item.theme === 'Endgame decisions')
   if (active) return <GuidedLesson key={active.id} lesson={active} backLabel="All endgames" onBack={() => setActive(null)} onComplete={() => onComplete(active.id)} />
   return <>
     <PageTitle title="Endgames" subtitle="Learn the key techniques, then test them on real endgame puzzles." />
-    {[...new Set(endgames.map(lesson => lesson.category))].map(category => <section key={category}>
+    {weakness && <section className="panel train-banner"><span className="stat-icon"><Target size={20} /></span>
+      <div><strong>Endgame focus</strong><p>Endgame mistakes in {weakness.count} of your last {weakness.total} analyzed {weakness.mode} {weakness.total === 1 ? 'game' : 'games'}.</p></div>
+      <button className="button secondary" onClick={() => onPuzzles(experienced ? 'rookEndgame' : 'endgame')}>Practice endgames <ArrowRight size={16} /></button>
+    </section>}
+    {groups.map(category => <section key={category}>
       <h2 className="section-title">{category}</h2>
-      <LessonCards items={endgames.filter(lesson => lesson.category === category)} complete={complete} onSelect={setActive} />
+      <LessonCards items={endgames.filter(lesson => lesson.category === category)
+        .sort((a, b) => Number(recommended.includes(b.id)) - Number(recommended.includes(a.id)))}
+        complete={complete} onSelect={setActive} recommended={recommended} />
     </section>)}
     <h2 className="section-title">Endgame puzzles</h2>
     <div className="theme-grid">{[['endgame', 'All endgames', 'Every endgame type, matched to your rating.'],
@@ -457,6 +504,7 @@ export function Endgames({ complete, onComplete, onPuzzles }) {
 }
 
 function yourMoves(lesson) {
+  if (lesson.exercises) return lesson.exercises.length
   const side = lesson.white ? 'w' : 'b'
   const startsWithYou = new Chess(lesson.fen).turn() === side
   return lesson.moves.filter((_, index) => (index % 2 === 0) === startsWithYou).length
@@ -464,19 +512,76 @@ function yourMoves(lesson) {
 
 const categoryGlyph = { 'Basic checkmate': '♚', 'Pawn endgames': '♙', 'Rook endgames': '♜' }
 
-function LessonCards({ items, complete, onSelect }) {
+function LessonCards({ items, complete, onSelect, recommended = [] }) {
   return <div className="lesson-grid">{items.map(lesson => <button key={lesson.id} className={'panel lesson-card' + (complete[lesson.id] ? ' complete' : '')} onClick={() => onSelect(lesson)}>
       <div className="lesson-top">
         <div className={'lesson-emblem ' + lesson.accent}>{lesson.fen ? categoryGlyph[lesson.category] || '♔' : lesson.white ? '♘' : '♞'}</div>
-        <div><div className="lesson-meta">{lesson.eco ? lesson.eco + ' · ' : ''}{yourMoves(lesson)} {yourMoves(lesson) === 1 ? 'move' : 'moves'} · as {lesson.white ? 'White' : 'Black'}</div>
+        <div><div className="lesson-meta">{lesson.eco ? lesson.eco + ' · ' : ''}{yourMoves(lesson)} {lesson.exercises ? 'steps' : `${yourMoves(lesson) === 1 ? 'move' : 'moves'} · as ${lesson.white ? 'White' : 'Black'}`}</div>
           <h2>{lesson.name}</h2></div>
       </div>
       <p>{lesson.description}</p>
+      {recommended.includes(lesson.id) && <small className="topic-label">Recommended for you</small>}
       <div className="lesson-link">{complete[lesson.id] ? <><Check size={16} /> Completed · review</> : <>Start lesson <ArrowRight size={16} /></>}</div>
     </button>)}</div>
 }
 
-function GuidedLesson({ lesson, backLabel, onBack, onComplete }) {
+function GuidedLesson(props) {
+  return props.lesson.exercises ? <StarterExercises {...props} /> : <GuidedLine {...props} />
+}
+
+function StarterExercises({ lesson, backLabel, onBack, onPractice }) {
+  const settings = usePreferences()
+  const [index, setIndex] = useState(0)
+  const [move, setMove] = useState(null)
+  const [error, setError] = useState('')
+  const [reveal, setReveal] = useState(false)
+  const timer = useRef(null)
+  const done = index >= lesson.exercises.length
+  const step = lesson.exercises[Math.min(index, lesson.exercises.length - 1)]
+  const origin = step.move.slice(0, 2)
+  const target = step.move.slice(2, 4)
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  function play(played) {
+    if (played.lan !== step.move) {
+      playSound('wrong', settings.interface)
+      setError(new Chess(played.after).isStalemate() ? 'That leaves no legal move and no check. It’s stalemate.' : 'That move is legal. Try the one described in the exercise.')
+      return
+    }
+    playSound('correct', settings.interface)
+    setError('')
+    setReveal(false)
+    setMove(played)
+    timer.current = setTimeout(() => {
+      setIndex(index + 1)
+      if (index + 1 < lesson.exercises.length) setMove(null)
+    }, settings.interface.reduceMotion ? 0 : 450)
+  }
+
+  return <>
+    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> {backLabel}</button>
+    <PageTitle title={lesson.name} subtitle={lesson.description} />
+    <div className="study-grid">
+      <Board fen={move?.after || step.fen} last={move ? [move.from, move.to] : []} orientation={step.fen.split(' ')[1]}
+        onMove={done || move ? undefined : play} label="Learn chess board" targets={!done && !move && step.target ? [target] : []}
+        highlights={reveal ? [origin] : []} arrows={reveal ? [{ from: origin, to: target, color: 'var(--board-hint)' }] : []} />
+      <section className="panel section-panel lesson-panel">
+        <div className="topic-label"><BookOpen size={16} /> Exercise {Math.min(index + 1, lesson.exercises.length)} of {lesson.exercises.length}</div>
+        <h2>{done ? 'Ready to practice' : move ? 'Correct' : colorName(step.fen.split(' ')[1]) + ' to move'}</h2>
+        <p>{done ? 'Finish the lesson with three related puzzles.' : step.note}</p>
+        {error && <p className="feedback" role="status">{error}</p>}
+        {reveal && <p className="hint"><Lightbulb size={16} /> Move {origin} to {target}.</p>}
+        <div className="actions">
+          {done ? <button className="button primary" onClick={onPractice}>Start three puzzles <ArrowRight size={16} /></button>
+            : settings.training.hints && !move && <button className="button secondary" onClick={() => setReveal(!reveal)}><Lightbulb size={16} />{reveal ? 'Hide hint' : 'Hint'}</button>}
+        </div>
+      </section>
+    </div>
+  </>
+}
+
+function GuidedLine({ lesson, backLabel, onBack, onComplete }) {
   const settings = usePreferences()
   const side = lesson.white ? 'w' : 'b'
   const first = new Chess(lesson.fen).turn() === side ? 0 : 1

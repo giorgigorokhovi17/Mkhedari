@@ -3,10 +3,9 @@ import { Chess } from 'chess.js'
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, Check, ChevronRight, Crosshair, Focus, History, ListChecks, Play, Plus, Target, TrendingUp, X } from 'lucide-react'
 import { Board } from './Board.jsx'
 import { endgames, lessons, topics, trainingFocus } from './study-data.mjs'
-import { puzzleRecord, today } from './puzzle-data.mjs'
-import { usePreferences } from './preferences.jsx'
-import { dailyPuzzleGoal } from './settings.mjs'
+import { phases, puzzleRecord, themes, today, trackPuzzleRecord } from './puzzle-data.mjs'
 import { onboardingOptions } from './coach.mjs'
+import { firstBlackOpening, starterLessons } from './starter.mjs'
 import { BookOpen, CircleCheck, Crown, Puzzle, ShieldCheck } from 'lucide-react'
 
 export const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1)
@@ -26,29 +25,40 @@ function greeting() {
 
 const sameDay = time => time && today(time) === today()
 
-function TodayPlan({ drills, due, puzzles, completed, onPractice, onGames, onPuzzles, onOpenings, onEndgames }) {
-  const dailyGoal = dailyPuzzleGoal(usePreferences())
-  const stats = puzzleRecord(puzzles)
-  const solvedToday = stats.days[today()]?.n || 0
-  const nextOpening = lessons.find(lesson => !completed[lesson.id]) || lessons[0]
-  const nextEndgame = endgames.find(lesson => !completed[lesson.id]) || endgames[0]
-  const tasks = [
-    drills.length
-      ? { icon: Target, title: 'Fix your mistakes', text: due ? due + ' position' + (due === 1 ? '' : 's') + ' from your games are due' : 'All caught up — new positions come back on schedule',
-        done: due === 0, action: onPractice, label: due ? 'Practice' : 'Review' }
-      : { icon: Target, title: 'Fix your mistakes', text: 'Analyze a game to turn its mistakes into practice', done: false, action: onGames, label: 'Your games' },
-    { icon: Puzzle, title: 'Solve ' + dailyGoal + ' puzzles', text: Math.min(solvedToday, dailyGoal) + ' of ' + dailyGoal + ' today · rating ' + stats.rating,
-      done: solvedToday >= dailyGoal, action: onPuzzles, label: 'Solve', progress: Math.min(1, solvedToday / dailyGoal) },
-    { icon: BookOpen, title: 'Opening line', text: nextOpening.name + ' · play as ' + (nextOpening.white ? 'White' : 'Black'),
-      done: lessons.some(lesson => sameDay(completed[lesson.id])), action: onOpenings, label: 'Learn' },
-    { icon: Crown, title: 'Endgame technique', text: nextEndgame.name,
-      done: endgames.some(lesson => sameDay(completed[lesson.id])), action: onEndgames, label: 'Train' }
-  ]
+function TodayPlan({ coach, drills, attempts, puzzles, completed, onCoachPractice, onGames, onPuzzles, onLesson }) {
+  const tasks = coach.recommendations.map(item => {
+    if (item.kind === 'learn') return { icon: BookOpen, title: 'Learn chess', text: item.label,
+      done: starterLessons.some(lesson => sameDay(completed[lesson.id])), action: () => onLesson('openings', item.lessonId), label: 'Start lesson' }
+    if (item.kind === 'puzzles') {
+      const record = trackPuzzleRecord(puzzles, item.track, coach.puzzleTargets[item.track])
+      const tried = record.days[today()]?.n || 0
+      const easy = ['starter', 'beginner'].includes(coach.level)
+      const style = item.track !== 'mix' ? `${item.track} ` : easy ? 'easy ' : ''
+      const focus = themes[item.focus]?.label || phases[item.focus]?.label
+      return { icon: Puzzle, title: `${item.count} ${style}puzzles`, text: `${Math.min(tried, item.count)} of ${item.count} today${focus ? ` · Focus on ${focus.toLowerCase()}` : ''}`,
+        done: tried >= item.count, action: () => onPuzzles(item.track === 'mix' ? { kind: 'mix' } : { kind: 'track', value: item.track }),
+        label: 'Solve', progress: Math.min(1, tried / item.count) }
+    }
+    if (item.kind === 'practice') {
+      const positions = drills.filter(drill => drill.game.timeClass === item.mode)
+      const solved = positions.filter(drill => sameDay(attempts[drill.id]?.lastSolvedAt)).length
+      const due = positions.filter(drill => (attempts[drill.id]?.dueAt || 0) <= Date.now()).length
+      const goal = Math.min(item.count, due + solved)
+      return { icon: Target, title: goal ? `Fix ${goal} ${item.mode} ${goal === 1 ? 'mistake' : 'mistakes'}` : `${capitalize(item.mode)} review`,
+        text: goal ? `${Math.min(solved, goal)} of ${goal} today` : positions.length ? 'All caught up for now' : `Analyze a finished ${item.mode} game to get practice positions`,
+        done: positions.length > 0 && solved >= goal, action: positions.length ? () => onCoachPractice(item.mode) : onGames,
+        label: positions.length ? 'Practice' : 'Your games' }
+    }
+    const opening = item.kind === 'opening'
+    return { icon: opening ? BookOpen : Crown, title: opening ? 'Opening line' : 'Endgame technique', text: item.label,
+      done: (opening ? [...lessons, firstBlackOpening] : endgames).some(lesson => sameDay(completed[lesson.id])),
+      action: () => onLesson(opening ? 'openings' : 'endgames', item.lessonId), label: opening ? 'Learn' : 'Train' }
+  })
   const finished = tasks.filter(task => task.done).length
   return <section className="panel section-panel plan-panel">
     <div className="section-head"><div><h2>Today’s plan</h2><small className="muted">{finished} of {tasks.length} done</small></div>
       <div className="plan-progress"><span style={{ width: finished / tasks.length * 100 + '%' }} /></div></div>
-    <div className="plan-list">{tasks.map(task => <button key={task.title} className={'plan-item' + (task.done ? ' done' : '')} onClick={task.action}>
+    <div className="plan-list" style={{ '--plan-size': tasks.length }}>{tasks.map(task => <button key={task.title} className={'plan-item' + (task.done ? ' done' : '')} onClick={task.action}>
       <span className="plan-icon">{task.done ? <CircleCheck size={20} /> : <task.icon size={19} />}</span>
       <span className="plan-text"><strong>{task.title}</strong><small>{task.text}</small>
         {task.progress !== undefined && !task.done && <span className="plan-bar"><span style={{ width: task.progress * 100 + '%' }} /></span>}</span>
@@ -77,16 +87,16 @@ function CoachSummary({ coach, username, onboarding, onOnboarding }) {
   </section>
 }
 
-export function Overview({ games, reports, drills, due, username, account, puzzles, completed, coach, onboarding, onOnboarding, onImport, onSample, onGames, onGame,
-  onPractice, onOpenings, onEndgames, onPuzzles }) {
+export function Overview({ games, reports, drills, due, username, account, puzzles, completed, coach, onboarding, attempts, onOnboarding, onImport, onSample, onGames, onGame,
+  onPractice, onCoachPractice, onOpenings, onLesson, onPuzzles }) {
   const reviewed = games.filter(game => reports[game.id]).length
   const [focus, ...other] = trainingFocus(drills)
   return <>
     <PageTitle title={greeting() + (username ? ', ' + (account?.username || username) : '')}
       subtitle={username ? 'Here’s what to study today.' : 'Import your games, then follow a short daily plan.'} />
     <CoachSummary coach={coach} username={username} onboarding={onboarding} onOnboarding={onOnboarding} />
-    <TodayPlan drills={drills} due={due} puzzles={puzzles} completed={completed} onPractice={onPractice} onGames={onGames}
-      onPuzzles={onPuzzles} onOpenings={onOpenings} onEndgames={onEndgames} />
+    <TodayPlan coach={coach} drills={drills} attempts={attempts} puzzles={puzzles} completed={completed}
+      onCoachPractice={onCoachPractice} onGames={onGames} onPuzzles={onPuzzles} onLesson={onLesson} />
     <section className="hero panel">
       <div className="hero-copy">
         <div className="hero-icon"><Focus size={23} /></div>

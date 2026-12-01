@@ -1,6 +1,7 @@
 import { dailyPuzzleGoal, readSettings } from './settings.mjs'
 import { endgames, lessons } from './study-data.mjs'
 import { phases, themes } from './puzzle-data.mjs'
+import { firstBlackOpening, starterLessons } from './starter.mjs'
 
 export const modes = ['rapid', 'blitz', 'bullet', 'daily']
 export const levelThresholds = [
@@ -37,6 +38,16 @@ export function puzzleTarget(gameRating, currentTactics) {
 
 export function readOnboarding(value) {
   return onboardingOptions.some(option => option.id === value) ? value : null
+}
+
+export function prioritizePractice(drills, attempts, coach, mode, now = Date.now()) {
+  const weaknesses = mode ? coach.weaknessByMode[mode] : coach.weaknesses
+  const priority = new Map((weaknesses || []).filter(item => item.source === 'games').map(item => [item.theme, item.score]))
+  const due = drill => (attempts[drill.id]?.dueAt || 0) <= now
+  const relevant = mode ? drills.filter(drill => drill.game.timeClass === mode) : drills
+  return [...relevant].sort((a, b) => Number(due(b)) - Number(due(a)) ||
+    Number(b.game.timeClass === coach.mainTimeControl) - Number(a.game.timeClass === coach.mainTimeControl) ||
+    (priority.get(b.theme) || 0) - (priority.get(a.theme) || 0))
 }
 
 function matchLesson(opening, color) {
@@ -125,16 +136,18 @@ export function buildCoachProfile(study = {}, now = Date.now()) {
     ...otherModes].sort((a, b) => b.score - a.score || b.count - a.count)
   const openings = repertoire(games)
   const clubOrHigher = levelThresholds.findIndex(item => item.id === level) >= 3
-  const starter = level === 'starter'
+  const foundation = level === 'starter' || level === 'beginner'
   const openingId = clubOrHigher && [...openings.w, ...openings.b].sort((a, b) => b.played - a.played).find(item => item.lessonId)?.lessonId
-  const opening = lessons.find(lesson => lesson.id === openingId) || lessons.find(lesson => !study.completed?.[lesson.id]) || lessons[0]
+  const introductory = foundation && [lessons[0], firstBlackOpening].find(lesson => !study.completed?.[lesson.id])
+  const opening = lessons.find(lesson => lesson.id === openingId) || introductory || lessons.find(lesson => !study.completed?.[lesson.id]) || lessons[0]
   const endgame = (clubOrHigher && endgames.find(lesson => lesson.category === 'Rook endgames' && !study.completed?.[lesson.id])) ||
     endgames.find(lesson => !study.completed?.[lesson.id]) || endgames[0]
-  const track = !starter && mainTimeControl !== 'daily' && (activeModes.includes(mainTimeControl) || settings.training.timeControl !== 'auto') ? mainTimeControl : 'mix'
+  const track = !foundation && mainTimeControl !== 'daily' && (activeModes.includes(mainTimeControl) || settings.training.timeControl !== 'auto') ? mainTimeControl : 'mix'
+  const next = starterLessons.find(lesson => !study.completed?.[lesson.id])
   const recommendations = [
-    ...(starter ? [{ kind: 'learn' }] : [{ kind: 'practice', mode: mainTimeControl, count: 3 }]),
+    ...(foundation && next ? [{ kind: 'learn', lessonId: next.id, label: next.name }] : [{ kind: 'practice', mode: mainTimeControl, count: 3 }]),
     { kind: 'puzzles', track, count: dailyPuzzleGoal(settings, level), focus: (weaknessByMode[track]?.[0] || weaknesses[0])?.tags[0] ?? null },
-    ...(starter ? [] : [{ kind: 'opening', lessonId: opening.id, label: opening.name }, { kind: 'endgame', lessonId: endgame.id, label: endgame.name }])
+    ...(level === 'starter' && next ? [] : [{ kind: 'opening', lessonId: opening.id, label: opening.name }, { kind: 'endgame', lessonId: endgame.id, label: endgame.name }])
   ]
 
   return { ratings, activeModes, mainTimeControl, level, gameRating, puzzleTargets: { mix: puzzleTarget(override?.estimate ?? gameRating, tactics), ...targets },

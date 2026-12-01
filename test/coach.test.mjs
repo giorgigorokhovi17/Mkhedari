@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildCoachProfile, puzzleTarget } from '../src/coach.mjs'
+import { buildCoachProfile, prioritizePractice, puzzleTarget } from '../src/coach.mjs'
 import { restoreStudy, trackAccount } from '../src/accounts.mjs'
 
 const now = Date.UTC(2026, 0, 7)
@@ -62,4 +62,12 @@ test('coach falls back to public counts, supports overrides and restores old pro
   assert.equal(puzzleTarget(1600, 2400), 1905)
   assert.equal(puzzleTarget(1600, 7000), 1925)
   assert.equal(puzzleTarget(2500), 2600)
+})
+
+test('practice keeps due positions first and can isolate the chosen time control', () => {
+  const coach = buildCoachProfile({ settings: { training: { timeControl: 'blitz' } } }, now)
+  const drills = [{ id: 'a', game: { timeClass: 'rapid' } }, { id: 'b', game: { timeClass: 'blitz' } }, { id: 'c', game: { timeClass: 'blitz' } }]
+  const attempts = { b: { dueAt: now + 500 } }
+  assert.deepEqual(prioritizePractice(drills, attempts, coach, null, now).map(item => item.id), ['c', 'a', 'b'])
+  assert.deepEqual(prioritizePractice(drills, attempts, coach, 'blitz', now).map(item => item.id), ['c', 'b'])
 })

@@ -4,6 +4,7 @@ import { Avatar } from './Account.jsx'
 import { Empty, PageTitle, capitalize } from './Overview.jsx'
 import { puzzleRecord, puzzleTracks, trackPuzzleRecord } from './puzzle-data.mjs'
 import { endgames, lessons, trainingFocus } from './study-data.mjs'
+import { firstBlackOpening, starterLessons } from './starter.mjs'
 
 const number = new Intl.NumberFormat()
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
@@ -138,7 +139,8 @@ export function PlayerStats({ study, coach, drills, busy, onConnect, onSync, onM
         <MetricList className="stats-study-fields" items={[
           ['Games imported', format(imported.length)], ['Games analyzed', format(imported.filter(game => reports[game.id]).length)],
           ['Practice positions', format(positions.length)], ['Positions due', format(due)],
-          ['Openings completed', `${lessons.filter(lesson => completed[lesson.id]).length} / ${lessons.length}`],
+          ['Learn chess completed', `${starterLessons.filter(lesson => completed[lesson.id]).length} / ${starterLessons.length}`],
+          ['Openings completed', `${[...lessons, firstBlackOpening].filter(lesson => completed[lesson.id]).length} / ${lessons.length + 1}`],
           ['Endgames completed', `${endgames.filter(lesson => completed[lesson.id]).length} / ${endgames.length}`]
         ]} />
         {focus && <p className="stats-note">Most frequent review theme <strong>{focus.theme}</strong></p>}

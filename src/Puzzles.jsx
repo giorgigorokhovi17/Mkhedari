@@ -83,7 +83,7 @@ export function PuzzleHome({ record, coach, onStart }) {
   </>
 }
 
-export function PuzzleSession({ filter, record, coach, onRecord, onBack }) {
+export function PuzzleSession({ filter, record, coach, onRecord, onBack, onFinishLesson }) {
   const settings = usePreferences()
   const track = filter.kind === 'track' ? filter.value : 'mix'
   const seed = coach.puzzleTargets[track]
@@ -96,6 +96,7 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack }) {
     return pickPuzzle(puzzles, filter, { rating: stats.rating, log: stats.log, track, weaknesses, easy, exclude })
   }
   const [puzzle, setPuzzle] = useState(() => choosePuzzle())
+  const [lessonSeen, setLessonSeen] = useState([])
   const [state, setState] = useState(null)
   const [hint, setHint] = useState(0)
   const [result, setResult] = useState(null)
@@ -205,7 +206,12 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack }) {
 
   function nextPuzzle() {
     retrying.current = false
-    setPuzzle(choosePuzzle(puzzle ? [puzzle[0]] : []))
+    const exclude = [...lessonSeen, ...(puzzle ? [puzzle[0]] : [])]
+    if (filter.kind === 'lesson') {
+      if (exclude.length >= filter.count) { onFinishLesson(); return }
+      setLessonSeen(exclude)
+    }
+    setPuzzle(choosePuzzle(exclude))
   }
 
   useEffect(() => {
@@ -227,7 +233,7 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack }) {
   })
 
   if (!puzzle) return <>
-    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> All puzzles</button>
+    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> {filter.kind === 'lesson' ? 'Learn chess' : 'All puzzles'}</button>
     <PageTitle title={filterName(filter)} subtitle="No puzzles match this selection." />
   </>
 
@@ -239,8 +245,8 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack }) {
   const movesLeft = Math.ceil((solution.length - 1) / 2)
 
   return <>
-    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> All puzzles</button>
-    <PageTitle title={filterName(filter)} subtitle={'Puzzle rating ' + stats.rating + ' · streak ' + stats.streak} />
+    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> {filter.kind === 'lesson' ? 'Learn chess' : 'All puzzles'}</button>
+    <PageTitle title={filterName(filter)} subtitle={filter.kind === 'lesson' ? `Puzzle ${lessonSeen.length + 1} of ${filter.count}` : 'Puzzle rating ' + stats.rating + ' · streak ' + stats.streak} />
     <div className="study-grid">
       <Board fen={state?.fen || puzzle[1]} orientation={orientation} last={state?.last || []}
         onMove={state?.status === 'play' ? play : undefined} label="Puzzle chessboard" badge={state?.mark}
@@ -266,8 +272,11 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack }) {
           </div>}
           {result?.seconds != null && <p className="puzzle-clock"><Clock3 size={16} /> {result.seconds} s
             {result.slow ? ' · over target' : ''}{result.speed != null ? ` · speed score ${result.speed}/100` : ''}</p>}
+          {expected && hint > 0 && !settings.board.arrows && <p className="hint"><Lightbulb size={16} />
+            {hint === 1 ? `Look at the piece on ${expected.slice(0, 2)}.` : `Try ${expected.slice(0, 2)} to ${expected.slice(2, 4)}.`}</p>}
           <div className="actions">
-            {done ? <button className="button primary" onClick={nextPuzzle}>Next puzzle <ArrowRight size={16} /></button> : <>
+            {done ? <button className="button primary" onClick={nextPuzzle}>
+              {filter.kind === 'lesson' && lessonSeen.length + 1 === filter.count ? 'Complete lesson' : 'Next puzzle'} <ArrowRight size={16} /></button> : <>
               {settings.training.hints && <button className="button secondary" onClick={() => setHint(Math.min(2, hint + 1))} disabled={state?.status !== 'play' || hint >= 2}>
                 <Lightbulb size={16} /> {hint === 0 ? 'Hint' : 'Show the move'}</button>}
               <button className="button ghost" onClick={showSolution} disabled={state?.status !== 'play'}><Eye size={16} /> Solution</button>

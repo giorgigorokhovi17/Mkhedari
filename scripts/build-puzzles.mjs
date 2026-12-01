@@ -13,6 +13,8 @@ const featured = ['mateIn1', 'mateIn2', 'mateIn3', 'fork', 'pin', 'skewer', 'dis
   'capturingDefender', 'doubleCheck', 'exposedKing', 'kingsideAttack', 'interference', 'underPromotion',
   'rookEndgame', 'pawnEndgame', 'queenEndgame', 'bishopEndgame', 'knightEndgame', 'enPassant', 'castling']
 const bandCap = { opening: 110, middlegame: 160, endgame: 150 }
+const easyBandCap = { opening: 175, middlegame: 250, endgame: 220 }
+const easyThemes = ['oneMove', 'mateIn1', 'hangingPiece', 'fork']
 const themeFloor = 70
 const buckets = new Map()
 const themeCounts = new Map()
@@ -30,14 +32,19 @@ for await (const line of lines) {
   const [id, fen, moves, rating, deviation, popularity, plays, themeText, , openingTags] = line.split(',')
   if (!themeText) continue
   const r = Number(rating)
-  if (Number(deviation) > 80 || Number(popularity) < 85 || Number(plays) < 800 || r < 400 || r > 2900) continue
+  if (!Number.isInteger(r) || r <= 0 || r > 2900) continue
   const themes = themeText.split(' ')
+  const easy = r <= 800
+  const simple = themes.some(theme => easyThemes.includes(theme))
+  if (Number(deviation) > (easy ? 120 : 80) || Number(popularity) < (easy ? 70 : 85) || Number(plays) < (easy ? (simple ? 30 : 100) : 800)) continue
   const phase = ['opening', 'middlegame', 'endgame'].find(name => themes.includes(name))
   if (!phase || moves.split(' ').length > 10) continue
   const key = phase + ':' + Math.floor(r / 200)
   const inBucket = buckets.get(key) || 0
   const needsTheme = themes.some(theme => featured.includes(theme) && (themeCounts.get(theme) || 0) < themeFloor)
-  if (inBucket >= bandCap[phase] && !needsTheme) continue
+  const cap = (easy ? easyBandCap : bandCap)[phase]
+  if (inBucket >= cap && !needsTheme) continue
+  if (easy && !simple && inBucket >= Math.floor(cap / 2) && !needsTheme) continue
   buckets.set(key, inBucket + 1)
   for (const theme of themes) themeCounts.set(theme, (themeCounts.get(theme) || 0) + 1)
   const kept = themes.filter(theme => featured.includes(theme) || ['opening', 'middlegame', 'endgame', 'short', 'long', 'veryLong', 'oneMove', 'crushing', 'advantage', 'equality', 'mate'].includes(theme))

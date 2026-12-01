@@ -54,9 +54,10 @@ Using engine help in a game you are playing breaks [Chess.com's Fair Play Policy
 - Replay a whole game with an evaluation for each move. Jump to the largest turning points and compare the moves and likely replies on the board.
 - Retry key positions with optional hints. Solved positions return on a spaced schedule, and missed positions come back sooner.
 - See which themes repeat across your games and which openings you have played most often.
-- Follow a daily plan on the Overview: due mistakes, ten puzzles, an opening line, and an endgame technique.
-- Solve 4,400 rated puzzles from the Lichess database, by game phase (opening, middlegame, endgame) or by theme (forks, pins, mates, and more). Your puzzle rating adapts as you solve.
-- Learn and replay twelve guided opening lines for White and Black.
+- Follow a daily plan based on your Chess.com ratings, recent time controls, game reviews, and puzzle results. Without an account, choose your experience on the Overview. New players start with **Learn chess** and easy puzzles, while experienced players get practice for their main time control and recurring mistakes.
+- Learn piece movement, captures, check, checkmate, stalemate, special moves, and opening principles through fixed board exercises. Each lesson finishes with three related puzzles.
+- Solve 4,400 rated Lichess puzzles in Mix, Rapid, Blitz, and Bullet tracks, or choose a phase or tactic. Each track adapts separately. Rapid favors deeper calculation, Blitz marks late solves against a soft 40-second target, and Bullet counts a miss after 12 seconds by default. Timers can be adjusted or disabled in Settings.
+- Learn guided opening lines for White and Black. Mkhedari recommends a first line per color for beginners and shows experienced players their own repertoire and results.
 - Practice endgame technique: basic mates, the ladder mate, the rule of the square, escorting a pawn, the Lucena position, and the Philidor defense.
 
 An import finds up to 25 recent standard games across the six newest available archive months. Repeated imports keep the games already saved and add newly found games. The app contacts Chess.com to sync the profile, stats, and games, and contacts GitHub Releases when you check for updates. The tracked account, game history, puzzle progress, lessons, and reviews are saved to `study.json` (with a `.bak` copy) in the app’s profile folder. The app refreshes older account data when it opens.
@@ -64,6 +65,8 @@ An import finds up to 25 recent standard games across the six newest available a
 **Stats** shows the tracked Chess.com profile, current and best game ratings, game results, the puzzle rating range, and Puzzle Rush scores where available. It also shows your Mkhedari puzzle rating and study progress. Chess.com’s public stats usually report the puzzle rating range instead of the current puzzle rating.
 
 The engine scans every position with a limited node budget and returns up to five confirmed turning points. Its themes are based on the engine lines and board state. Opening lessons cover one line per opening.
+
+The coach starts puzzle placement near the applicable game rating plus 250 points, bounded to 600–2,600. A current Chess.com tactics rating, when available, adjusts that estimate by up to 75 points. The first ten distinct puzzles use a faster update rate. Chess.com and Mkhedari puzzle ratings remain separate.
 
 ## Checks
 
@@ -81,6 +84,6 @@ Mkhedari is licensed under GPL-3.0-only. See [LICENSE](LICENSE).
 
 - [Chess.com Published Data API](https://www.chess.com/news/view/published-data-api) provides the public game archives.
 - [Stockfish.js 19.0.1](https://github.com/nmrugg/stockfish.js/tree/v19.0.1) provides the GPLv3 Stockfish engine and its corresponding source. Mkhedari uses the single-threaded lite engine.
-- [Lichess puzzle database](https://database.lichess.org/#puzzles) provides the bundled puzzles under CC0. Rebuild the set with `node scripts/build-puzzles.mjs <path to lichess_db_puzzle.csv.zst>`.
+- [Lichess puzzle database](https://database.lichess.org/#puzzles) provides the bundled puzzles under CC0. Rebuild with `node scripts/build-puzzles.mjs <path to lichess_db_puzzle.csv.zst>` to apply the expanded sampling for ratings up to 800. The current bundle starts around 609. Lessons on special moves can use related easy puzzles when the bundle lacks easy examples of that exact move.
 - [Lichess chess-openings](https://github.com/lichess-org/chess-openings/tree/3ba6b20d31b2e6125cb0e6a2e792f400717d9d39) provides opening names and positions under CC0.
 - [Cburnett chess pieces](https://github.com/lichess-org/lila/tree/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/public/piece/cburnett) by Colin M. L. Burnett and [Merida chess pieces](https://github.com/lichess-org/lila/tree/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/public/piece/merida) by Armando Hernandez Marroquin are redistributed under [GPLv2 or later](https://github.com/lichess-org/lila/blob/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/COPYING.md).

@@ -33,11 +33,12 @@ const previewAfter = 'r3k3/8/2p5/1B6/8/8/8/4K3 w q - 0 3'
 function Field({ name, value, options, onChange }) {
   return <label className="setting-field">
     <span>{name}</span>
-    {!options ? <input type="checkbox" checked={value} onChange={event => onChange(event.target.checked)} />
+    {!options ? <input type="checkbox" aria-label={name} checked={value} onChange={event => onChange(event.target.checked)} />
       : Array.isArray(options) ? <span className="setting-range">
-        <input type="range" min={options[0]} max={options[1]} value={value} onChange={event => onChange(event.target.valueAsNumber)} />
-        <output>{value}{options[2]}</output>
-      </span> : <select value={value ?? 'auto'} onChange={event => onChange(event.target.value)}>
+        <input type="range" aria-label={name} aria-valuetext={value + options[2]} min={options[0]} max={options[1]} value={value}
+          onChange={event => onChange(event.target.valueAsNumber)} />
+        <output aria-hidden="true">{value}{options[2]}</output>
+      </span> : <select aria-label={name} value={value ?? 'auto'} onChange={event => onChange(event.target.value)}>
         {Object.entries(options).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
       </select>}
   </label>

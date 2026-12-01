@@ -11,7 +11,7 @@ import { PlayerStats } from './Stats.jsx'
 import { Settings } from './Settings.jsx'
 import { Preferences } from './preferences.jsx'
 import { readSettings } from './settings.mjs'
-import { buildCoachProfile } from './coach.mjs'
+import { buildCoachProfile, prioritizePractice } from './coach.mjs'
 import { mergeGames, restoreStudy, trackAccount } from './accounts.mjs'
 import { recordTrackPuzzle, trackPuzzleRecord } from './puzzle-data.mjs'
 import './style.css'
@@ -62,6 +62,7 @@ function App() {
   const [drillId, setDrillId] = useState(null)
   const [practiceScope, setPracticeScope] = useState(null)
   const [puzzleFilter, setPuzzleFilter] = useState(null)
+  const [trainingRoute, setTrainingRoute] = useState(null)
   const [showImport, setShowImport] = useState(false)
   const [showAccount, setShowAccount] = useState(false)
   const [syncing, setSyncing] = useState(false)
@@ -144,7 +145,9 @@ function App() {
     ? study.games.filter(game => game.timeClass !== 'sample') : study.games
   const drills = orderedDrills(activeGames, study.reports, study.attempts)
   const allDrills = orderedDrills(study.games, study.reports, study.attempts)
-  const queue = practiceScope === 'all' ? drills : allDrills.filter(drill => drill.game.id === practiceScope)
+  const practiceMode = practiceScope?.startsWith('mode:') ? practiceScope.slice(5) : null
+  const queue = practiceScope === 'all' || practiceMode ? prioritizePractice(drills, study.attempts, coach, practiceMode)
+    : allDrills.filter(drill => drill.game.id === practiceScope)
   const activeDrill = queue.find(drill => drill.id === drillId) || queue[0]
   const practiceGame = practiceScope && practiceScope !== 'all' ? study.games.find(game => game.id === practiceScope) : null
   const due = drills.filter(drill => (study.attempts[drill.id]?.dueAt || 0) <= Date.now()).length
@@ -155,11 +158,22 @@ function App() {
     setDrillId(null)
     setPracticeScope(null)
     setPuzzleFilter(null)
+    setTrainingRoute(null)
   }
 
   function openPuzzles(filter) {
     navigate('puzzles')
     setPuzzleFilter(filter)
+  }
+
+  function openLesson(section, id) {
+    navigate(section)
+    setTrainingRoute(id)
+  }
+
+  function openCoachPractice(mode) {
+    navigate('practice')
+    if (mode && drills.some(drill => drill.game.timeClass === mode)) setPracticeScope('mode:' + mode)
   }
 
   function recordPuzzleResult(puzzle, won, options) {
@@ -335,13 +349,13 @@ function App() {
           {storageError ? 'Your study progress could not be saved to disk.' : message}
           {!storageError && <button className="icon-button" aria-label="Dismiss message" onClick={() => setMessage('')}><X size={16} /></button>}
         </div>}
-        {tab === 'home' && <Overview games={activeGames} reports={study.reports} drills={drills} coach={coach} onboarding={study.onboarding}
+        {tab === 'home' && <Overview games={activeGames} reports={study.reports} drills={drills} coach={coach} onboarding={study.onboarding} attempts={study.attempts}
           onOnboarding={onboarding => setStudy(previous => ({ ...previous, onboarding }))}
           due={due} username={study.username} onImport={() => setShowImport(true)} onSample={trySample}
-          onGames={() => navigate('games')} onGame={openGame} onPractice={() => navigate('practice')}
-          onOpenings={() => navigate('openings')} onEndgames={() => navigate('endgames')}
+          onGames={() => navigate('games')} onGame={openGame} onPractice={() => navigate('practice')} onCoachPractice={openCoachPractice}
+          onOpenings={() => navigate('openings')} onLesson={openLesson}
           puzzles={study.puzzles} completed={study.completed} account={study.account}
-          onPuzzles={() => openPuzzles({ kind: 'mix' })} />}
+          onPuzzles={openPuzzles} />}
         {tab === 'games' && (currentGame
           ? <Review key={currentGame.id} game={currentGame} report={study.reports[currentGame.id]}
             progress={job?.id === currentGame.id ? progress : null} busy={!!job}
@@ -354,11 +368,11 @@ function App() {
               setMessage('Stopping after the current game.')
             }} />)}
         {tab === 'practice' && (!practiceScope
-          ? <PracticeMenu games={study.games.slice(0, 25)} reports={study.reports} drills={allDrills} attempts={study.attempts}
-            due={due} job={job} progress={progress} onAll={() => practiceGameById('all')} onOpen={practiceGameById}
+          ? <PracticeMenu games={study.games.slice(0, 25)} reports={study.reports} drills={allDrills} attempts={study.attempts} coach={coach}
+            due={due} job={job} progress={progress} onAll={() => practiceGameById('all')} onMode={openCoachPractice} onOpen={practiceGameById}
             onAnalyze={game => { practiceGameById(game.id); void runAnalysis([game]) }} onImport={() => setShowImport(true)} onSample={trySample} />
           : activeDrill
-            ? <Practice key={activeDrill.id} drill={activeDrill} attempts={study.attempts} game={practiceGame}
+            ? <Practice key={activeDrill.id} drill={activeDrill} attempts={study.attempts} game={practiceGame} mode={practiceMode}
               queue={queue} onSelect={setDrillId} onRecord={solved => record(activeDrill, solved)}
               onNext={nextDrill} onGame={() => openGame(activeDrill.game)} onBack={() => practiceGameById(null)} />
             : <PracticeWaiting game={practiceGame} report={practiceGame && study.reports[practiceGame.id]}
@@ -367,11 +381,12 @@ function App() {
               onGame={() => practiceGame && openGame(practiceGame)} />)}
         {tab === 'puzzles' && (puzzleFilter
           ? <PuzzleSession key={study.username + JSON.stringify(puzzleFilter)} filter={puzzleFilter} record={study.puzzles} coach={coach}
-            onRecord={recordPuzzleResult} onBack={() => setPuzzleFilter(null)} />
+            onRecord={recordPuzzleResult} onBack={() => puzzleFilter.kind === 'lesson' ? openLesson('openings', 'learn') : setPuzzleFilter(null)}
+            onFinishLesson={() => { completeLesson(puzzleFilter.value); openLesson('openings', 'learn') }} />
           : <PuzzleHome record={study.puzzles} coach={coach} onStart={setPuzzleFilter} />)}
-        {tab === 'openings' && <Openings games={activeGames} complete={study.completed} onComplete={completeLesson}
-          onPuzzles={() => openPuzzles({ kind: 'phase', value: 'opening' })} />}
-        {tab === 'endgames' && <Endgames complete={study.completed} onComplete={completeLesson}
+        {tab === 'openings' && <Openings key={study.username + trainingRoute} coach={coach} initialLesson={trainingRoute} complete={study.completed} onComplete={completeLesson}
+          onPuzzles={() => openPuzzles({ kind: 'phase', value: 'opening' })} onLearningPuzzles={openPuzzles} />}
+        {tab === 'endgames' && <Endgames key={study.username + trainingRoute} coach={coach} initialLesson={trainingRoute} complete={study.completed} onComplete={completeLesson}
           onPuzzles={value => openPuzzles({ kind: value === 'endgame' ? 'phase' : 'theme', value })} />}
         {tab === 'stats' && <PlayerStats study={study} coach={coach} drills={allDrills} busy={syncing || !!job}
           onConnect={() => setShowImport(true)} onSync={() => syncAccount(study.username)} onManage={() => setShowAccount(true)} />}

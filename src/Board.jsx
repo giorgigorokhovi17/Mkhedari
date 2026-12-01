@@ -59,7 +59,7 @@ function arrowShape(from, to, orientation) {
   return { points: points.map(point => point.join(',')).join(' '), transform: 'translate(' + x1 + ' ' + y1 + ') rotate(' + angle + ')' }
 }
 
-export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Chessboard', arrows = [], badge = null, highlights = [] }) {
+export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Chessboard', arrows = [], badge = null, highlights = [], targets = [] }) {
   const preferences = usePreferences()
   const options = preferences.board
   const set = preferences.pieces.set
@@ -191,14 +191,14 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
           const possible = options.legalDots && choices.some(move => move.to === square)
           const className = ['square', (row + column) % 2 ? 'dark' : 'light',
             options.lastMove && last.includes(square) && 'last', active === square && 'selected', possible && 'possible',
-            possible && piece && 'capture', checked === square && 'check', options.arrows && highlights.includes(square) && 'hint',
+            possible && piece && 'capture', checked === square && 'check', options.arrows && highlights.includes(square) && 'hint', targets.includes(square) && 'lesson-target',
             drag?.moved && drag.over === square && legalTargets?.includes(square) && 'drop-target',
             onMove && piece?.color === chess.turn() && 'movable'].filter(Boolean).join(' ')
           const contents = <>
             {options.coordinates === 'inside' && !column && <span className="rank" aria-hidden="true">{rank}</span>}
             {options.coordinates === 'inside' && row === 7 && <span className="file" aria-hidden="true">{file}</span>}
           </>
-          const name = square + (piece ? ' ' + (piece.color === 'w' ? 'white ' : 'black ') + pieceNames[piece.type] : '')
+          const name = square + (piece ? ' ' + (piece.color === 'w' ? 'white ' : 'black ') + pieceNames[piece.type] : '') + (targets.includes(square) ? ' target' : '')
           return onMove
             ? <button type="button" key={square} className={className} aria-label={name}
               onClick={event => { if (event.detail === 0) choose(square) }}>{contents}</button>

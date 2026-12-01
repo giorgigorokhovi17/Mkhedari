@@ -90,7 +90,8 @@ test('review dates increase with successful repetitions and reset after a miss',
   assert.equal(first.dueAt, day)
   const second = schedule(first, true, day)
   assert.equal(second.dueAt, 4 * day)
-  assert.deepEqual(schedule(second, false, 0), { dueAt: 600000, streak: 0, attempts: 3 })
+  assert.deepEqual(schedule(second, false, 0), { dueAt: 600000, streak: 0, attempts: 3, lastSolvedAt: day })
+  assert.equal(schedule({ streak: 1, attempts: 1 }, false, 100).lastSolvedAt, undefined)
   const moments = [{ ply: 2, impact: 0.3, theme: 'Material loss' }, { ply: 3, impact: 0.1, theme: 'Material loss' }]
   const queue = orderedDrills([sample], { [sample.id]: { moments } }, { [sample.id + '#2']: first }, 100)
   assert.equal(queue[0].ply, 3)

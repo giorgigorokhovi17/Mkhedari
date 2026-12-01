@@ -171,6 +171,8 @@ dialog form > .button { margin-top: 16px; }
 .coach-onboarding .actions { margin-top: 9px; }
 .coach-evidence { margin-top: 13px; }
 .coach-evidence .focus-row { align-items: baseline; flex-wrap: wrap; }
+.repertoire-row { display: grid; gap: 2px; padding: 9px 0; border-top: 1px solid var(--border); }
+.repertoire-row .button { min-height: 30px; padding: 2px 8px 2px 0; }
 .puzzle-track-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: var(--gap); }
 .puzzle-track { display: flex; flex-direction: column; align-items: start; }
 .puzzle-track .section-head { width: 100%; margin-bottom: 3px; }
@@ -208,7 +210,7 @@ dialog form > .button { margin-top: 16px; }
 .plan-panel { margin-bottom: var(--gap); }
 .plan-progress { width: 140px; height: 6px; border-radius: 3px; background: var(--surface-hover); overflow: hidden; }
 .plan-progress > span, .plan-bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent)); border-radius: inherit; transition: width 400ms ease; }
-.plan-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.plan-list { display: grid; grid-template-columns: repeat(var(--plan-size, 4), minmax(0, 1fr)); gap: 12px; }
 .plan-item { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-align: left; padding: 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: inherit; min-height: 150px; transition: border-color 150ms, background 150ms, transform 150ms; }
 .plan-item:hover { border-color: var(--border-accent); background: var(--surface-hover); transform: translateY(-1px); }
 .plan-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--surface-hover); color: var(--accent); }
@@ -260,6 +262,7 @@ dialog form > .button { margin-top: 16px; }
 .chip.muted-chip { background: var(--surface); color: var(--dim); }
 .credit { color: var(--dim); font-size: .74rem; margin-top: 4px; }
 .train-banner { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 8px; }
+.lesson-grid + .train-banner { margin-top: var(--gap); }
 .train-banner > div { flex: 1; }
 .train-banner p { font-size: .86rem; }
 

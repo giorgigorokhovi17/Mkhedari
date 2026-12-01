@@ -195,7 +195,7 @@ export function schedule(previous, solved, now = Date.now()) {
   const streak = solved ? (previous?.streak || 0) + 1 : 0
   const days = [1, 3, 7, 14, 30, 60]
   const interval = solved ? days[Math.min(streak - 1, days.length - 1)] * 86400000 : 600000
-  return { streak, dueAt: now + interval, attempts: (previous?.attempts || 0) + 1 }
+  return { streak, dueAt: now + interval, attempts: (previous?.attempts || 0) + 1, lastSolvedAt: solved ? now : previous?.lastSolvedAt }
 }
 
 export function orderedDrills(games, reports, attempts, now = Date.now()) {

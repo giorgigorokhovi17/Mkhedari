@@ -25,9 +25,9 @@ corepack pnpm dist
 
 The Windows downloads in `release/` are `Mkhedari-Setup-<version>.exe`, an installer that adds Start menu and desktop shortcuts and an uninstaller, and `Mkhedari-Portable-<version>.exe`, which runs without installing. The builds aren't code-signed, so Windows SmartScreen may warn the first time you run one. To regenerate the desktop and in-app icons after editing `branding/mkhedari-icon.png`, run `corepack pnpm icon`.
 
-On Windows the app uses its own title bar with the native minimize, maximize and close buttons. On Windows 11 the title bar and sidebar use the Mica backdrop. Import and analysis progress shows on the taskbar button. The window remembers its size and position, and opening the app a second time switches to the running window.
+On Windows the app uses its own title bar, with game search, the language switch and a light/dark toggle next to the native minimize, maximize and close buttons. Import and analysis progress shows on the taskbar button. The window remembers its size and position, and opening the app a second time switches to the running window.
 
-Keyboard shortcuts: **Ctrl+1** to **Ctrl+7** switch sections, **Ctrl+,** opens Settings, and **Ctrl+I** opens Import games.
+Keyboard shortcuts: **Ctrl+1** to **Ctrl+7** switch sections, **Ctrl+K** searches your games, **Ctrl+,** opens Settings, and **Ctrl+I** opens Import games.
 
 ## Update the Windows app
 
@@ -37,7 +37,9 @@ To ship an update, increase the version in `package.json` and run `corepack pnpm
 
 ## Settings
 
-Open **Settings** in the sidebar or press **Ctrl+,**. Preview board colors, coordinates, arrows, legal-move dots, animation, puzzle orientation, and the Cburnett and Merida piece sets. Switch the interface between Dark, Light, and Follow Windows, or adjust the accent, text size, sidebar, motion, and sounds. Training preferences include the daily puzzle goal, timers, auto-advance, hints, and coach overrides. Settings stay the same when you switch accounts, and each section can be reset independently.
+Mkhedari speaks Georgian (default), English, and Russian. Switch with the ქარ / EN / РУ buttons in the title bar or under Settings → General. Translations live in `src/locales/`; `node scripts/i18n-keys.mjs` lists any missing strings, and the tests fail if a language misses one.
+
+Open **Settings** from the gear at the bottom of the sidebar or press **Ctrl+,**. **General** holds language, training and sound. **Visual** has eight themes (Ember, Ocean, Aurora, Amethyst, Rosé, Nord, Sand and Mono), each with a dark and a light version, plus a pure black background for OLED screens, accent colours and layout options. **Board** shows every board style and piece set as a preview card, with coordinates, arrows, animation and puzzle orientation. Settings stay the same when you switch accounts, and each card can be reset on its own. Press **Ctrl+K** to search your games.
 
 ## Fair play and security
 
@@ -87,3 +89,6 @@ Mkhedari is licensed under GPL-3.0-only. See [LICENSE](LICENSE).
 - [Lichess puzzle database](https://database.lichess.org/#puzzles) provides the bundled puzzles under CC0. Rebuild with `node scripts/build-puzzles.mjs <path to lichess_db_puzzle.csv.zst>` to apply the expanded sampling for ratings up to 800. The current bundle starts around 609. Lessons on special moves can use related easy puzzles when the bundle lacks easy examples of that exact move.
 - [Lichess chess-openings](https://github.com/lichess-org/chess-openings/tree/3ba6b20d31b2e6125cb0e6a2e792f400717d9d39) provides opening names and positions under CC0.
 - [Cburnett chess pieces](https://github.com/lichess-org/lila/tree/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/public/piece/cburnett) by Colin M. L. Burnett and [Merida chess pieces](https://github.com/lichess-org/lila/tree/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/public/piece/merida) by Armando Hernandez Marroquin are redistributed under [GPLv2 or later](https://github.com/lichess-org/lila/blob/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/COPYING.md).
+- [Fantasy](https://github.com/lichess-org/lila/tree/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/public/piece/fantasy), [Celtic](https://github.com/lichess-org/lila/tree/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/public/piece/celtic), and [Spatial](https://github.com/lichess-org/lila/tree/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/public/piece/spatial) by Maurizio Monge are distributed under the [MIT License](public/pieces/monge-MIT.txt).
+- [RhosGFX chess pieces](https://github.com/lichess-org/lila/tree/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/public/piece/rhosgfx) by RhosGFX are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- [FiraGO](https://github.com/bBoxType/FiraGO/tree/5bbcb9d066ab563686ed1de1e6f62eec0148e82d) by bBox Type (Carrois Corporate and HERE Europe), version 1.001, is the Georgian interface font. The unmodified WOFF2 files in `src/fonts/` are distributed under the [SIL Open Font License 1.1](src/fonts/FiraGO-OFL.txt).

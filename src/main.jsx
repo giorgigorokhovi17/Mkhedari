@@ -1,20 +1,22 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLine, ArrowRight, BookOpen, ChartNoAxesColumnIncreasing, ChevronRight, Crown, History, House, Puzzle, Settings as Gear, Target, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowRight, BookOpen, ChartNoAxesColumnIncreasing, Crown, History, House, Moon, Puzzle, Search, Settings as Gear, Sun, Target, X } from 'lucide-react'
 import { orderedDrills, sample, schedule } from './study-data.mjs'
-import { Overview, Games, ImportDialog, Empty, PageTitle } from './Overview.jsx'
+import { Overview, Games, ImportDialog, Empty, PageTitle, modeName, outcomeName, versus } from './Overview.jsx'
 import { Review, Practice, PracticeMenu, PracticeWaiting, Openings, Endgames } from './Study.jsx'
 import { AccountCard, AccountDialog } from './Account.jsx'
-import { PuzzleHome, PuzzleSession, filterName } from './Puzzles.jsx'
+import { PuzzleHome, PuzzleSession } from './Puzzles.jsx'
 import { UpdatesButton } from './Updates.jsx'
 import { PlayerStats } from './Stats.jsx'
 import { Settings } from './Settings.jsx'
 import { Preferences } from './preferences.jsx'
-import { readSettings } from './settings.mjs'
+import { accentColor, palettes, readSettings } from './settings.mjs'
+import { languages, setLanguage, t, tn, translateText } from './i18n.mjs'
 import { buildCoachProfile, prioritizePractice } from './coach.mjs'
 import { mergeGames, restoreStudy, trackAccount } from './accounts.mjs'
 import { recordTrackPuzzle, trackPuzzleRecord } from './puzzle-data.mjs'
 import './style.css'
+import './shell.css'
 
 const storageKey = 'chess-study-v1'
 const navigation = [
@@ -43,11 +45,27 @@ document.documentElement.classList.add('platform-' + platform)
 if (shell.get('mica') === '1') document.documentElement.classList.add('mica')
 document.documentElement.style.setProperty('--titlebar-height', (Number(shell.get('titlebar')) || 38) + 'px')
 
-function TitleBar({ section, detail }) {
+const languageCodes = { ka: 'ქარ', en: 'EN', ru: 'РУ' }
+
+// Logo, game search, language and light/dark switch. The window buttons are drawn over its right edge.
+function TitleBar({ query, onQuery, searchRef, language, onLanguage, mode, onMode }) {
+  const modeLabel = t(mode === 'light' ? 'Switch to dark mode' : 'Switch to light mode')
   return <header className="titlebar">
-    <img className="titlebar-icon" src="./icon.png" alt="" />
-    <span className="titlebar-title">Mkhedari</span>
-    <span className="titlebar-section">{section}{detail && <> · {detail}</>}</span>
+    <span className="titlebar-brand"><img className="titlebar-icon" src="./icon.png" alt="" />{t('Mkhedari')}</span>
+    <label className="title-search">
+      <Search size={15} aria-hidden="true" />
+      <input ref={searchRef} type="search" value={query} onChange={event => onQuery(event.target.value)} spellCheck="false"
+        placeholder={t('Search your games')} aria-label={t('Search your games')}
+        onKeyDown={event => { if (event.key === 'Escape') { onQuery(''); event.currentTarget.blur() } }} />
+      <kbd>Ctrl K</kbd>
+    </label>
+    <div className="title-actions">
+      <div className="language-switch" role="group" aria-label={t('Language')}>{Object.entries(languages).map(([id, name]) =>
+        <button key={id} type="button" lang={id} className={language === id ? 'active' : ''} aria-pressed={language === id}
+          title={name} onClick={() => onLanguage(id)}>{languageCodes[id]}</button>)}</div>
+      <button type="button" className="title-icon" onClick={onMode} title={modeLabel} aria-label={modeLabel}>
+        {mode === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
+    </div>
   </header>
 }
 
@@ -64,6 +82,9 @@ function App() {
   const [puzzleFilter, setPuzzleFilter] = useState(null)
   const [trainingRoute, setTrainingRoute] = useState(null)
   const [showImport, setShowImport] = useState(false)
+  const [query, setQuery] = useState('')
+  const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  const searchRef = useRef(null)
   const [showAccount, setShowAccount] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [message, setMessage] = useState('')
@@ -78,24 +99,31 @@ function App() {
   const latest = useRef(null)
   const workspace = useRef(null)
   const { settings } = study
+  setLanguage(settings.interface.language)
   const coach = useMemo(() => buildCoachProfile(study), [study.account, study.games, study.reports, study.puzzles, study.completed, study.settings, study.onboarding])
   useEffect(() => setStudy(previous => previous.coachProfile === coach ? previous : { ...previous, coachProfile: coach }), [coach])
   useLayoutEffect(() => {
     const root = document.documentElement
     const system = matchMedia('(prefers-color-scheme: dark)')
     const applyTheme = () => {
-      const theme = settings.interface.theme === 'system' ? (system.matches ? 'dark' : 'light') : settings.interface.theme
-      root.dataset.theme = theme
-      window.study?.appearance?.(theme)
+      setSystemDark(system.matches)
+      const mode = settings.interface.mode === 'system' ? (system.matches ? 'dark' : 'light') : settings.interface.mode
+      const palette = palettes[settings.interface.palette]
+      const accent = accentColor(settings.interface, mode)
+      for (const [name, value] of Object.entries({ '--h': palette.h, '--c': palette.c, '--ah': accent.h, '--ac': accent.c, '--al': accent.l })) {
+        root.style.setProperty(name, value)
+      }
+      root.dataset.theme = mode
+      window.study?.appearance?.(mode)
     }
     root.dataset.boardTheme = settings.board.theme
-    root.dataset.accent = settings.interface.accent
+    root.dataset.pureBlack = settings.interface.pureBlack
     root.dataset.sidebar = settings.interface.compact ? 'compact' : 'full'
     root.dataset.motion = settings.interface.reduceMotion ? 'reduced' : 'normal'
     root.dataset.pieceAnimation = settings.board.animation
     root.style.setProperty('--ui-scale', settings.interface.scale / 100)
     applyTheme()
-    if (settings.interface.theme === 'system') system.addEventListener('change', applyTheme)
+    if (settings.interface.mode === 'system') system.addEventListener('change', applyTheme)
     return () => system.removeEventListener('change', applyTheme)
   }, [settings.board, settings.interface])
   useEffect(() => { workspace.current?.scrollTo({ top: 0 }) }, [tab, gameId, practiceScope, puzzleFilter, drillId])
@@ -116,9 +144,9 @@ function App() {
   }, [])
   useEffect(() => window.study.onProgress(setProgress), [])
 
-  const sectionLabel = tab === 'settings' ? 'Settings' : navigation.find(item => item.id === tab).label
+  const sectionLabel = t(tab === 'settings' ? 'Settings' : navigation.find(item => item.id === tab).label)
   useEffect(() => {
-    document.title = 'Mkhedari – ' + sectionLabel
+    document.title = t('Mkhedari') + ' – ' + sectionLabel
   }, [sectionLabel])
 
   useEffect(() => {
@@ -131,6 +159,10 @@ function App() {
       } else if (event.key === ',') {
         event.preventDefault()
         navigate('settings')
+      } else if (['k', 'f'].includes(event.key.toLowerCase())) {
+        event.preventDefault()
+        searchRef.current?.focus()
+        searchRef.current?.select()
       } else if (event.key.toLowerCase() === 'i' && !job && !syncing) {
         event.preventDefault()
         setShowImport(true)
@@ -153,6 +185,7 @@ function App() {
   const due = drills.filter(drill => (study.attempts[drill.id]?.dueAt || 0) <= Date.now()).length
 
   function navigate(id) {
+    if (id !== 'games') setQuery('')
     setTab(id)
     setGameId(null)
     setDrillId(null)
@@ -213,14 +246,14 @@ function App() {
       await importByName(name)
       if (fromAccountDialog) setShowAccount(false)
     }
-    catch (error) { setMessage(cleanError(error)) }
+    catch (error) { setMessage(translateText(cleanError(error))) }
   }
 
   async function importByName(name, quiet = false) {
     if (!quiet) clearTimeout(startupSync.current)
     if (syncInProgress.current) {
       if (quiet) return
-      throw new Error('An account sync is already in progress. Try again when it finishes.')
+      throw new Error(t('An account sync is already in progress. Try again when it finishes.'))
     }
     syncInProgress.current = true
     setSyncing(true)
@@ -238,10 +271,11 @@ function App() {
       try {
         const { games } = await window.study.importGames(username)
         setStudy(previous => mergeGames(previous, games))
-        syncMessage = games.length ? `Synced ${games.length} games for ${username}.` : `No recent standard games found for ${username}.`
-        if (!account?.publicStats) syncMessage += ' Chess.com stats could not be refreshed.'
+        syncMessage = games.length ? tn(games.length, 'Synced {n} game for {name}.', 'Synced {n} games for {name}.', { name: username })
+          : t('No recent standard games found for {name}.', { name: username })
+        if (!account?.publicStats) syncMessage += ' ' + t('Chess.com stats could not be refreshed.')
       } catch (error) {
-        syncMessage = `Account saved. Games could not be synced. ${cleanError(error)}`
+        syncMessage = t('Account saved. Games could not be synced.') + ' ' + translateText(cleanError(error))
       }
 
       if (!quiet) {
@@ -278,9 +312,9 @@ function App() {
         }
       }
       if (errors.length) {
-        setMessage(batch ? completed + ' analyzed, ' + errors.length + ' failed. ' + errors[0] : errors[0])
+        setMessage(batch ? t('{done} analyzed, {failed} failed.', { done: completed, failed: errors.length }) + ' ' + translateText(errors[0]) : translateText(errors[0]))
       } else if (batch) {
-        setMessage(completed + (completed === 1 ? ' game analyzed.' : ' games analyzed.') + (stopping.current ? ' Batch stopped.' : ''))
+        setMessage(tn(completed, '{n} game analyzed.', '{n} games analyzed.') + (stopping.current ? ' ' + t('Batch stopped.') : ''))
       }
     } finally {
       setProgress(null)
@@ -319,53 +353,64 @@ function App() {
     return saved
   }
 
+  function changeInterface(values) {
+    setStudy(previous => ({ ...previous, settings: readSettings({ ...previous.settings, interface: { ...previous.settings.interface, ...values } }) }))
+  }
+  const shownMode = settings.interface.mode === 'system' ? (systemDark ? 'dark' : 'light') : settings.interface.mode
+  const recentGames = study.games.slice(0, 3)
+
   return <Preferences.Provider value={settings}><div className="app-shell">
-    <TitleBar section={sectionLabel} detail={currentGame?.opponent || (tab === 'puzzles' && puzzleFilter ? filterName(puzzleFilter) : null)} />
+    <TitleBar query={query} searchRef={searchRef} language={settings.interface.language} mode={shownMode}
+      onLanguage={language => changeInterface({ language })} onMode={() => changeInterface({ mode: shownMode === 'light' ? 'dark' : 'light' })}
+      onQuery={text => { setQuery(text); if (text && (tab !== 'games' || gameId)) { setTab('games'); setGameId(null) } }} />
     <div className="layout">
     <aside className="sidebar">
-      <div className="brand"><img className="brand-logo" src="./icon.png" alt="" />
-        <span>Mkhedari<small lang="ka">მხედრის კვალი: ისწავლე შენი თამაშებიდან</small></span>
-      </div>
-      <nav aria-label="Main navigation">{navigation.map(({ id, label, icon: Icon }, index) =>
+      <nav aria-label={t('Main navigation')}>{navigation.map(({ id, label, icon: Icon }, index) =>
         <button key={id} className={tab === id ? 'nav active' : 'nav'} onClick={() => navigate(id)}
-          title={label + ' (Ctrl+' + (index + 1) + ')'}
-          aria-label={label} aria-current={tab === id ? 'page' : undefined}><Icon size={18} /><span>{label}</span>
+          title={t(label) + ' (Ctrl+' + (index + 1) + ')'}
+          aria-label={t(label)} aria-current={tab === id ? 'page' : undefined}><Icon size={18} /><span>{t(label)}</span>
           {id === 'practice' && due > 0 && <span className="nav-count">{due}</span>}
         </button>
       )}</nav>
+      {recentGames.length > 0 && <div className="side-recent" role="group" aria-label={t('Recent games')}>
+        {recentGames.map(game => <button key={game.id} className={'side-game' + (game.id === gameId ? ' active' : '')} onClick={() => openGame(game)} title={versus(game)}>
+          <span className={'side-game-art ' + game.color} aria-hidden="true">{game.color === 'w' ? '♘' : '♞'}</span>
+          <span className="side-game-text"><strong>{versus(game)}</strong>
+            <small>{modeName(game.timeClass)} · {outcomeName(game.outcome)}{study.reports[game.id] ? ' · ' + t('Analyzed') : ''}</small></span>
+        </button>)}
+      </div>}
       <AccountCard username={study.username} account={study.account} onOpen={() => setShowAccount(true)}
         gameCount={study.games.filter(game => game.timeClass !== 'sample').length} />
-      <button className={'nav settings-button' + (tab === 'settings' ? ' active' : '')} aria-label="Settings" title="Settings (Ctrl+,)"
-        aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')}><Gear size={17} /><span>Settings</span></button>
-      {window.study?.updates && <UpdatesButton updates={window.study.updates} busy={syncing || !!job} saveBeforeRestart={saveBeforeRestart} />}
+      <div className="side-tools">
+        <button className="side-tool" onClick={() => setShowImport(true)} disabled={!!job || syncing} title={t('Import games') + ' (Ctrl+I)'} aria-label={t('Import games')}><ArrowDownToLine size={18} /></button>
+        <button className={'side-tool' + (tab === 'settings' ? ' active' : '')} onClick={() => navigate('settings')} title={t('Settings') + ' (Ctrl+,)'}
+          aria-label={t('Settings')} aria-current={tab === 'settings' ? 'page' : undefined}><Gear size={18} /></button>
+        {window.study?.updates && <UpdatesButton updates={window.study.updates} busy={syncing || !!job} saveBeforeRestart={saveBeforeRestart} />}
+      </div>
     </aside>
     <main className="workspace" ref={workspace}>
-      <div className="topbar">
-        <div className="crumb">{sectionLabel}{currentGame && <> <ChevronRight size={14} /> {currentGame.opponent}</>}</div>
-        <button className="button secondary" onClick={() => setShowImport(true)} disabled={!!job || syncing} title="Import games (Ctrl+I)"><ArrowDownToLine size={16} /> Import games</button>
-      </div>
       <div className="content">
         {(message || storageError) && <div className="notice" role="status">
-          {storageError ? 'Your study progress could not be saved to disk.' : message}
-          {!storageError && <button className="icon-button" aria-label="Dismiss message" onClick={() => setMessage('')}><X size={16} /></button>}
+          {storageError ? t('Your study progress could not be saved to disk.') : message}
+          {!storageError && <button className="icon-button" aria-label={t('Dismiss message')} onClick={() => setMessage('')}><X size={16} /></button>}
         </div>}
         {tab === 'home' && <Overview games={activeGames} reports={study.reports} drills={drills} coach={coach} onboarding={study.onboarding} attempts={study.attempts}
           onOnboarding={onboarding => setStudy(previous => ({ ...previous, onboarding }))}
           due={due} username={study.username} onImport={() => setShowImport(true)} onSample={trySample}
           onGames={() => navigate('games')} onGame={openGame} onPractice={() => navigate('practice')} onCoachPractice={openCoachPractice}
           onOpenings={() => navigate('openings')} onLesson={openLesson}
-          puzzles={study.puzzles} completed={study.completed} account={study.account}
+          puzzles={study.puzzles} completed={study.completed} account={study.account} onStats={() => navigate('stats')}
           onPuzzles={openPuzzles} />}
         {tab === 'games' && (currentGame
           ? <Review key={currentGame.id} game={currentGame} report={study.reports[currentGame.id]}
             progress={job?.id === currentGame.id ? progress : null} busy={!!job}
             onBack={() => setGameId(null)} onAnalyze={() => runAnalysis([currentGame])}
             onPractice={ply => openDrill(currentGame.id + '#' + ply)} />
-          : <Games games={study.games} reports={study.reports} username={study.username}
+          : <Games games={study.games} reports={study.reports} username={study.username} query={query} onClearQuery={() => setQuery('')}
             onGame={openGame} onImport={() => setShowImport(true)} onSample={trySample}
             job={job} progress={progress} onBatch={runAnalysis} onStop={() => {
               stopping.current = true
-              setMessage('Stopping after the current game.')
+              setMessage(t('Stopping after the current game.'))
             }} />)}
         {tab === 'practice' && (!practiceScope
           ? <PracticeMenu games={study.games.slice(0, 25)} reports={study.reports} drills={allDrills} attempts={study.attempts} coach={coach}
@@ -390,13 +435,13 @@ function App() {
           onPuzzles={value => openPuzzles({ kind: value === 'endgame' ? 'phase' : 'theme', value })} />}
         {tab === 'stats' && <PlayerStats study={study} coach={coach} drills={allDrills} busy={syncing || !!job}
           onConnect={() => setShowImport(true)} onSync={() => syncAccount(study.username)} onManage={() => setShowAccount(true)} />}
-        {tab === 'settings' && <Settings settings={settings} onChange={(section, values) => setStudy(previous => ({
+        {tab === 'settings' && <Settings settings={settings} mode={shownMode} onChange={(section, values) => setStudy(previous => ({
           ...previous, settings: readSettings({ ...previous.settings, [section]: values })
         }))} />}
       </div>
       {job?.batch && tab !== 'games' && <div className="batch-float" role="status">
-        <span className="spinner" /> Analyzing game {job.index + 1} of {job.total}
-        <button className="button ghost" onClick={() => navigate('games')}>View progress <ArrowRight size={15} /></button>
+        <span className="spinner" /> {t('Analyzing game {index} of {total}', { index: job.index + 1, total: job.total })}
+        <button className="button ghost" onClick={() => navigate('games')}>{t('View progress')} <ArrowRight size={15} /></button>
       </div>}
     </main>
     </div>

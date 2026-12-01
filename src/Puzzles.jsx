@@ -8,6 +8,7 @@ import puzzles from './puzzles.json'
 import { phases, pickPuzzle, puzzleRecord, puzzleTiming, puzzleTracks, themeGroups, themes, today, trackPuzzleRecord } from './puzzle-data.mjs'
 import { playSound, usePreferences } from './preferences.jsx'
 import { dailyPuzzleGoal } from './settings.mjs'
+import { formatNumber, t, tn } from './i18n.mjs'
 
 const phaseIcons = { opening: Zap, middlegame: Swords, endgame: Crown }
 
@@ -16,10 +17,10 @@ function toMove(uci) {
 }
 
 export function filterName(filter) {
-  if (!filter || filter.kind === 'mix') return 'Rated training'
-  if (filter.kind === 'track') return puzzleTracks[filter.value].label + ' training'
-  if (filter.kind === 'lesson') return filter.title + ' practice'
-  return phases[filter.value]?.label || themes[filter.value]?.label || filter.value
+  if (!filter || filter.kind === 'mix') return t('Rated training')
+  if (filter.kind === 'track') return t('{track} training', { track: t(puzzleTracks[filter.value].label) })
+  if (filter.kind === 'lesson') return t('Practice: {lesson}', { lesson: t(filter.title) })
+  return t(phases[filter.value]?.label || themes[filter.value]?.label || filter.value)
 }
 
 export function PuzzleHome({ record, coach, onStart }) {
@@ -35,47 +36,47 @@ export function PuzzleHome({ record, coach, onStart }) {
     return result
   }, [])
   return <>
-    <PageTitle title="Puzzles" subtitle={puzzles.length.toLocaleString() + ' rated puzzles from real games, matched to your level.'} />
+    <PageTitle title={t('Puzzles')} subtitle={t('{n} rated puzzles from real games, matched to your level.', { n: formatNumber(puzzles.length) })} />
     <div className="stats puzzle-stats">
-      <div className="panel stat"><span className="stat-icon"><Trophy size={20} /></span><div><strong>{stats.rating}</strong><span>Mix puzzle rating</span></div></div>
-      <div className="panel stat"><span className="stat-icon"><Target size={20} /></span><div><strong>{Math.min(day.n, dailyGoal)} / {dailyGoal}</strong><span>Today’s goal</span></div>
+      <div className="panel stat"><span className="stat-icon"><Trophy size={20} /></span><div><strong>{stats.rating}</strong><span>{t('Mix puzzle rating')}</span></div></div>
+      <div className="panel stat"><span className="stat-icon"><Target size={20} /></span><div><strong>{Math.min(day.n, dailyGoal)} / {dailyGoal}</strong><span>{t('Today’s goal')}</span></div>
         <div className="goal-ring" style={{ '--goal': Math.min(1, day.n / dailyGoal) }} /></div>
-      <div className="panel stat"><span className="stat-icon"><Flame size={20} /></span><div><strong>{stats.streak}</strong><span>Mix streak · best {stats.best} across tracks</span></div></div>
-      <div className="panel stat"><span className="stat-icon"><Sparkles size={20} /></span><div><strong>{accuracy === null ? '—' : accuracy + '%'}</strong><span>{stats.attempts} solved or tried</span></div></div>
+      <div className="panel stat"><span className="stat-icon"><Flame size={20} /></span><div><strong>{stats.streak}</strong><span>{t('Mix streak · best {n} across tracks', { n: stats.best })}</span></div></div>
+      <div className="panel stat"><span className="stat-icon"><Sparkles size={20} /></span><div><strong>{accuracy === null ? '—' : accuracy + '%'}</strong><span>{t('{n} solved or tried', { n: stats.attempts })}</span></div></div>
     </div>
     <div className="puzzle-track-grid">{tracks.map(track => {
       const config = puzzleTracks[track]
       const data = trackPuzzleRecord(record, track, coach.puzzleTargets[track])
       const chessRating = coach.ratings[track]?.rating
       return <section className="panel section-panel puzzle-track" key={track}>
-        <div className="section-head"><h2>{config.label}</h2>{track === recommended && <small className="topic-label">Recommended</small>}</div>
-        <p>{config.description}</p>
-        <p><strong>{data.rating} puzzle rating</strong>{chessRating != null && <small className="muted"> · {chessRating} Chess.com</small>}</p>
+        <div className="section-head"><h2>{t(config.label)}</h2>{track === recommended && <small className="topic-label">{t('Recommended')}</small>}</div>
+        <p>{t(config.description)}</p>
+        <p><strong>{t('{n} puzzle rating', { n: data.rating })}</strong>{chessRating != null && <small className="muted"> · {chessRating} Chess.com</small>}</p>
         <button className={'button ' + (track === recommended ? 'primary' : 'secondary')}
           onClick={() => onStart(track === 'mix' ? { kind: 'mix' } : { kind: 'track', value: track })}>
-          <Puzzle size={16} /> {track === 'mix' ? 'Start solving' : 'Train ' + config.label}<ArrowRight size={15} />
+          <Puzzle size={16} /> {track === 'mix' ? t('Start solving') : t('Train {track}', { track: t(config.label) })}<ArrowRight size={15} />
         </button>
       </section>
     })}</div>
-    <h2 className="section-title">By game phase</h2>
+    <h2 className="section-title">{t('By game phase')}</h2>
     <div className="phase-grid">{Object.entries(phases).map(([id, phase]) => {
       const Icon = phaseIcons[id]
       const own = stats.themes[id]
       return <button key={id} className={'panel phase-card ' + id} onClick={() => onStart({ kind: 'phase', value: id })}>
         <span className="phase-icon"><Icon size={22} /></span>
-        <h3>{phase.label}</h3>
-        <p>{phase.text}</p>
-        <span className="phase-meta">{counts[id]} puzzles{own ? ' · ' + Math.round(own.ok / own.n * 100) + '% solved' : ''}</span>
+        <h3>{t(phase.label)}</h3>
+        <p>{t(phase.text)}</p>
+        <span className="phase-meta">{tn(counts[id], '{n} puzzle', '{n} puzzles')}{own ? ' · ' + t('{n}% solved', { n: Math.round(own.ok / own.n * 100) }) : ''}</span>
       </button>
     })}</div>
     {themeGroups.map(group => <section key={group.label}>
-      <h2 className="section-title">{group.label}</h2>
+      <h2 className="section-title">{t(group.label)}</h2>
       <div className="theme-grid">{group.themes.filter(theme => counts[theme]).map(theme => {
         const own = stats.themes[theme]
         const share = own ? own.ok / own.n : 0
-        return <button key={theme} className="theme-tile" onClick={() => onStart({ kind: 'theme', value: theme })} title={themes[theme].text}>
-          <strong>{themes[theme].label}</strong>
-          <small>{own ? own.ok + ' of ' + own.n + ' solved' : counts[theme] + ' puzzles'}</small>
+        return <button key={theme} className="theme-tile" onClick={() => onStart({ kind: 'theme', value: theme })} title={t(themes[theme].text)}>
+          <strong>{t(themes[theme].label)}</strong>
+          <small>{own ? t('{done} of {total} solved', { done: own.ok, total: own.n }) : tn(counts[theme], '{n} puzzle', '{n} puzzles')}</small>
           <span className="theme-bar"><span style={{ width: share * 100 + '%' }} /></span>
         </button>
       })}</div>
@@ -233,20 +234,19 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack, onFinis
   })
 
   if (!puzzle) return <>
-    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> {filter.kind === 'lesson' ? 'Learn chess' : 'All puzzles'}</button>
-    <PageTitle title={filterName(filter)} subtitle="No puzzles match this selection." />
+    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> {t(filter.kind === 'lesson' ? 'Learn chess' : 'All puzzles')}</button>
+    <PageTitle title={filterName(filter)} subtitle={t('No puzzles match this selection.')} />
   </>
 
   const expected = state && state.status === 'play' ? solution[state.ply] : null
-  const toMoveColor = solver === 'w' ? 'White' : 'Black'
   const done = state && ['solved', 'shown', 'timeout'].includes(state.status)
   const puzzleThemes = puzzle[4].split(' ').filter(theme => themes[theme])
   const phase = ['opening', 'middlegame', 'endgame'].find(name => puzzle[4].includes(name))
   const movesLeft = Math.ceil((solution.length - 1) / 2)
 
   return <>
-    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> {filter.kind === 'lesson' ? 'Learn chess' : 'All puzzles'}</button>
-    <PageTitle title={filterName(filter)} subtitle={filter.kind === 'lesson' ? `Puzzle ${lessonSeen.length + 1} of ${filter.count}` : 'Puzzle rating ' + stats.rating + ' · streak ' + stats.streak} />
+    <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> {t(filter.kind === 'lesson' ? 'Learn chess' : 'All puzzles')}</button>
+    <PageTitle title={filterName(filter)} subtitle={filter.kind === 'lesson' ? t('Puzzle {n} of {total}', { n: lessonSeen.length + 1, total: filter.count }) : t('Puzzle rating {rating} · streak {streak}', { rating: stats.rating, streak: stats.streak })} />
     <div className="study-grid">
       <Board fen={state?.fen || puzzle[1]} orientation={orientation} last={state?.last || []}
         onMove={state?.status === 'play' ? play : undefined} label="Puzzle chessboard" badge={state?.mark}
@@ -257,42 +257,42 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack, onFinis
           <div className="puzzle-turn">
             <span className={'turn-dot ' + solver} />
             <div>
-              <h2>{done ? (state.status === 'solved' && !state.failed && result?.won ? 'Solved!' : state.status === 'solved' ? 'Solved with help'
+              <h2>{t(done ? (state.status === 'solved' && !state.failed && result?.won ? 'Solved!' : state.status === 'solved' ? 'Solved with help'
                 : state.status === 'timeout' ? 'Time’s up' : 'Solution shown')
-                : state?.status === 'wrong' ? 'Not this move' : state?.status === 'intro' ? 'Get ready…' : 'Your turn'}</h2>
-              <p>{done ? 'Press Enter or → for the next puzzle.'
-                : state?.status === 'wrong' ? 'That move doesn’t work. Look again.'
-                : 'Find the best move for ' + toMoveColor + (movesLeft > 1 ? ' · ' + movesLeft + ' moves to find' : '') + '.'}</p>
+                : state?.status === 'wrong' ? 'Not this move' : state?.status === 'intro' ? 'Get ready…' : 'Your turn')}</h2>
+              <p>{done ? t('Press Enter or → for the next puzzle.')
+                : state?.status === 'wrong' ? t('That move doesn’t work. Look again.')
+                : t(solver === 'w' ? 'Find the best move for White.' : 'Find the best move for Black.') + (movesLeft > 1 ? ' ' + tn(movesLeft, '{n} move to find.', '{n} moves to find.') : '')}</p>
             </div>
           </div>
           {clock && !done && !recorded.current && !retrying.current && <p className="puzzle-clock"><Clock3 size={16} />
-            {remaining === 0 ? 'Over the time target' : `${remaining ?? clock.seconds} s · ${clock.kind === 'soft' ? 'time target' : 'remaining'}`}</p>}
+            {remaining === 0 ? t('Over the time target') : t(clock.kind === 'soft' ? '{n} s · time target' : '{n} s · remaining', { n: remaining ?? clock.seconds })}</p>}
           {result && !result.retry && <div className={'rating-change ' + (result.change >= 0 ? 'up' : 'down')}>
             <Trophy size={16} /> {stats.rating} <strong>{result.change >= 0 ? '+' + result.change : '−' + Math.abs(result.change)}</strong>
           </div>}
-          {result?.seconds != null && <p className="puzzle-clock"><Clock3 size={16} /> {result.seconds} s
-            {result.slow ? ' · over target' : ''}{result.speed != null ? ` · speed score ${result.speed}/100` : ''}</p>}
+          {result?.seconds != null && <p className="puzzle-clock"><Clock3 size={16} /> {t('{n} s', { n: result.seconds })}
+            {result.slow ? ' · ' + t('over target') : ''}{result.speed != null ? ' · ' + t('speed score {n}/100', { n: result.speed }) : ''}</p>}
           {expected && hint > 0 && !settings.board.arrows && <p className="hint"><Lightbulb size={16} />
-            {hint === 1 ? `Look at the piece on ${expected.slice(0, 2)}.` : `Try ${expected.slice(0, 2)} to ${expected.slice(2, 4)}.`}</p>}
+            {hint === 1 ? t('Look at the piece on {square}.', { square: expected.slice(0, 2) }) : t('Try {from} to {to}.', { from: expected.slice(0, 2), to: expected.slice(2, 4) })}</p>}
           <div className="actions">
             {done ? <button className="button primary" onClick={nextPuzzle}>
-              {filter.kind === 'lesson' && lessonSeen.length + 1 === filter.count ? 'Complete lesson' : 'Next puzzle'} <ArrowRight size={16} /></button> : <>
+              {t(filter.kind === 'lesson' && lessonSeen.length + 1 === filter.count ? 'Complete lesson' : 'Next puzzle')} <ArrowRight size={16} /></button> : <>
               {settings.training.hints && <button className="button secondary" onClick={() => setHint(Math.min(2, hint + 1))} disabled={state?.status !== 'play' || hint >= 2}>
-                <Lightbulb size={16} /> {hint === 0 ? 'Hint' : 'Show the move'}</button>}
-              <button className="button ghost" onClick={showSolution} disabled={state?.status !== 'play'}><Eye size={16} /> Solution</button>
+                <Lightbulb size={16} /> {t(hint === 0 ? 'Hint' : 'Show the move')}</button>}
+              <button className="button ghost" onClick={showSolution} disabled={state?.status !== 'play'}><Eye size={16} /> {t('Solution')}</button>
             </>}
-            {state?.status === 'timeout' && <button className="button secondary" onClick={showSolution}><Eye size={16} /> Solution</button>}
-            {done && <button className="button ghost" onClick={() => { retrying.current = true; setPuzzle([...puzzle]) }}><RotateCcw size={15} /> Retry</button>}
+            {state?.status === 'timeout' && <button className="button secondary" onClick={showSolution}><Eye size={16} /> {t('Solution')}</button>}
+            {done && <button className="button ghost" onClick={() => { retrying.current = true; setPuzzle([...puzzle]) }}><RotateCcw size={15} /> {t('Retry')}</button>}
           </div>
         </section>
         <section className="panel section-panel puzzle-info">
-          <div className="info-row"><span>Puzzle rating</span><strong>{done ? puzzle[3] : 'Hidden until solved'}</strong></div>
-          <div className="info-row"><span>Phase</span><strong>{phases[phase]?.label || '—'}</strong></div>
-          {puzzle[5] && <div className="info-row"><span>Opening</span><strong>{puzzle[5]}</strong></div>}
-          <div className="info-row themes-row"><span>Themes</span>
-            <div className="chips">{done ? puzzleThemes.map(theme => <span key={theme} className="chip">{themes[theme].label}</span>)
-              : <span className="chip muted-chip">Revealed after solving</span>}</div></div>
-          <small className="credit">Puzzle {puzzle[0]} from the Lichess puzzle database (CC0).</small>
+          <div className="info-row"><span>{t('Puzzle rating')}</span><strong>{done ? puzzle[3] : t('Hidden until solved')}</strong></div>
+          <div className="info-row"><span>{t('Phase')}</span><strong>{t(phases[phase]?.label) || '—'}</strong></div>
+          {puzzle[5] && <div className="info-row"><span>{t('Opening')}</span><strong>{puzzle[5]}</strong></div>}
+          <div className="info-row themes-row"><span>{t('Themes')}</span>
+            <div className="chips">{done ? puzzleThemes.map(theme => <span key={theme} className="chip">{t(themes[theme].label)}</span>)
+              : <span className="chip muted-chip">{t('Revealed after solving')}</span>}</div></div>
+          <small className="credit">{t('Puzzle {id} from the Lichess puzzle database (CC0).', { id: puzzle[0] })}</small>
         </section>
       </div>
     </div>

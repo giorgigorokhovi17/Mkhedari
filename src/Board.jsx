@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ClassIcon } from './classes.jsx'
 import { playSound, usePreferences } from './preferences.jsx'
+import { t } from './i18n.mjs'
 
 const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
 const assets = import.meta.env.BASE_URL
@@ -184,7 +185,7 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
     <div className={'board-area' + (onMove ? ' interactive' : '') + (drag?.moved ? ' dragging' : '')} ref={area}
       onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}
       onPointerCancel={() => setDrag(null)} onContextMenu={event => event.preventDefault()}>
-      <div className="board" aria-label={label}>
+      <div className="board" aria-label={t(label)}>
         {[...ranks].flatMap((rank, row) => [...files].map((file, column) => {
           const square = file + rank
           const piece = chess.get(square)
@@ -198,7 +199,7 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
             {options.coordinates === 'inside' && !column && <span className="rank" aria-hidden="true">{rank}</span>}
             {options.coordinates === 'inside' && row === 7 && <span className="file" aria-hidden="true">{file}</span>}
           </>
-          const name = square + (piece ? ' ' + (piece.color === 'w' ? 'white ' : 'black ') + pieceNames[piece.type] : '') + (targets.includes(square) ? ' target' : '')
+          const name = square + (piece ? ' ' + t(piece.color === 'w' ? 'white' : 'black') + ' ' + t(pieceNames[piece.type]) : '') + (targets.includes(square) ? ' · ' + t('target') : '')
           return onMove
             ? <button type="button" key={square} className={className} aria-label={name}
               onClick={event => { if (event.detail === 0) choose(square) }}>{contents}</button>
@@ -238,16 +239,16 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
           <ClassIcon cls={badge.cls} size={26} />
         </div>
       })()}
-      {promoting && <div className="promotion" aria-label="Choose promotion"
+      {promoting && <div className="promotion" aria-label={t('Choose promotion')}
         style={{ left: promoteXY.x * 12.5 + '%', [promoteXY.y === 0 ? 'top' : 'bottom']: 0 }}
         onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}>
         {['q', 'n', 'r', 'b'].map(type => {
           const move = promoting.options.find(option => option.promotion === type)
-          return move && <button key={type} type="button" aria-label={pieceNames[type]} onClick={() => play(move)}>
+          return move && <button key={type} type="button" aria-label={t(pieceNames[type])} onClick={() => play(move)}>
             <img src={pieceImage({ color: chess.turn(), type }, set)} alt="" draggable="false" />
           </button>
         })}
-        <button type="button" className="promotion-cancel" aria-label="Cancel" onClick={() => setPromotion(null)}>✕</button>
+        <button type="button" className="promotion-cancel" aria-label={t('Cancel')} onClick={() => setPromotion(null)}>✕</button>
       </div>}
     </div>
   </div>

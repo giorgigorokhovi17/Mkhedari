@@ -1,5 +1,6 @@
 import React from 'react'
 import { ArrowRight, BookOpen, Check, Star, ThumbsUp, X } from 'lucide-react'
+import { t } from './i18n.mjs'
 
 // Move classifications, in the order they appear in the game summary.
 export const moveClasses = {
@@ -20,7 +21,7 @@ export function ClassIcon({ cls, size = 18 }) {
   if (!meta) return null
   const Icon = meta.icon
   return <span className="class-icon" style={{ background: meta.color, width: size, height: size, fontSize: size * 0.55 }}
-    title={meta.label} aria-label={meta.label}>
+    title={t(meta.label)} aria-label={t(meta.label)}>
     {Icon ? <Icon size={size * 0.62} strokeWidth={3} /> : meta.glyph}
   </span>
 }

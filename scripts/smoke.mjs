@@ -13,12 +13,15 @@ const app = await _electron.launch({ args: ['.'], env: { ...process.env, CHESS_S
 try {
   const page = await app.firstWindow()
   page.on('pageerror', error => errors.push(error.message))
+  // The app starts in Georgian; these checks read the English interface.
+  await page.locator('.language-switch button[lang="en"]').click()
   await expect(page.getByRole('heading', { name: /^Good (morning|afternoon|evening)/ })).toBeVisible()
   await expect(page.locator('.hero-board img').first()).toHaveJSProperty('complete', true)
   assert.ok(await page.locator('.hero-board img').first().evaluate(image => image.naturalWidth > 0))
   await mkdir('test-results', { recursive: true })
   await page.screenshot({ path: 'test-results/overview.png' })
 
+  await page.getByRole('button', { name: 'Your games' }).click()
   await page.getByRole('button', { name: 'Try a sample' }).click()
   await expect(page.getByRole('heading', { name: 'Study example' })).toBeVisible()
   await page.getByRole('button', { name: 'Jump to the biggest mistake' }).click()
@@ -75,7 +78,7 @@ try {
   await expect(page.getByRole('heading', { name: 'Lesson complete' })).toBeVisible()
 
   if (process.argv.includes('--live')) {
-    await page.getByRole('button', { name: 'Import games', exact: true }).click()
+    await page.getByRole('button', { name: 'Import games', exact: true }).first().click()
     await page.getByRole('textbox', { name: 'Chess.com username' }).fill('hikaru')
     await page.getByRole('dialog').getByRole('button', { name: 'Import games', exact: true }).click()
     await expect(page.getByText('Synced 25 games for hikaru.')).toBeVisible({ timeout: 30000 })

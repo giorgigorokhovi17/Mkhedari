@@ -129,12 +129,13 @@ function loadWindow() {
     title: 'Mkhedari',
     icon: join(root, 'build/icon.png'),
     show: false,
-    backgroundColor: supportsMica ? '#00000000' : '#10111a',
+    backgroundColor: supportsMica ? '#00000000' : '#0b0a0f',
     backgroundMaterial: supportsMica ? 'mica' : undefined,
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: supportsMica ? '#00000000' : '#141520',
-      symbolColor: '#d6d1ea',
+      // The renderer draws the title bar in the theme colour; the window buttons sit on top of it.
+      color: '#00000000',
+      symbolColor: '#e6e4ec',
       height: titleBarHeight
     },
     autoHideMenuBar: true,
@@ -171,8 +172,8 @@ app.whenReady().then(() => {
     if (!isWindows || event.sender !== window?.webContents || !['dark', 'light'].includes(theme)) return
     const light = theme === 'light'
     window.setTitleBarOverlay({
-      color: light ? '#eceaf6' : supportsMica ? '#00000000' : '#141520',
-      symbolColor: light ? '#292339' : '#d6d1ea', height: titleBarHeight
+      color: '#00000000',
+      symbolColor: light ? '#2a2830' : '#e6e4ec', height: titleBarHeight
     })
   })
   fairPlay = new FairPlay(join(app.getPath('userData'), 'verified-games.json'), fetchChessJson, [sample.pgn])

@@ -27,7 +27,7 @@ The Windows downloads in `release/` are `Mkhedari-Setup-<version>.exe`, an insta
 
 On Windows the app uses its own title bar with the native minimize, maximize and close buttons. On Windows 11 the title bar and sidebar use the Mica backdrop. Import and analysis progress shows on the taskbar button. The window remembers its size and position, and opening the app a second time switches to the running window.
 
-Keyboard shortcuts: **Ctrl+1** to **Ctrl+6** switch sections, and **Ctrl+I** opens Import games.
+Keyboard shortcuts: **Ctrl+1** to **Ctrl+7** switch sections, and **Ctrl+I** opens Import games.
 
 ## Update the Windows app
 
@@ -55,7 +55,9 @@ Using engine help in a game you are playing breaks [Chess.com's Fair Play Policy
 - Learn and replay twelve guided opening lines for White and Black.
 - Practice endgame technique: basic mates, the ladder mate, the rule of the square, escorting a pawn, the Lucena position, and the Philidor defense.
 
-An import finds up to 25 recent standard games across the six newest available archive months. Repeated imports keep the games already saved and add newly found games. The app contacts Chess.com to sync games and GitHub Releases when you check for updates. Game history, puzzle progress, lessons, and reviews are saved to `study.json` (with a `.bak` copy) in the app’s profile folder, so the tracked account is remembered between launches. When the app opens, it quietly syncs new games for the tracked account.
+An import finds up to 25 recent standard games across the six newest available archive months. Repeated imports keep the games already saved and add newly found games. The app contacts Chess.com to sync the profile, stats, and games, and contacts GitHub Releases when you check for updates. The tracked account, game history, puzzle progress, lessons, and reviews are saved to `study.json` (with a `.bak` copy) in the app’s profile folder. The app refreshes older account data when it opens.
+
+**Stats** shows the tracked Chess.com profile, current and best game ratings, game results, the puzzle rating range, and Puzzle Rush scores where available. It also shows your Mkhedari puzzle rating and study progress. Chess.com’s public stats usually report the puzzle rating range instead of the current puzzle rating.
 
 The engine scans every position with a limited node budget and returns up to five confirmed turning points. Its themes are based on the engine lines and board state. Opening lessons cover one line per opening.
 

@@ -1,0 +1,43 @@
+import { sample } from './study-data.mjs'
+
+export function trackAccount(study, username, account) {
+  if (study.username === username) return { ...study, account: mergeProfile(study.account, account) }
+
+  const profiles = { ...study.profiles }
+  const examples = study.games.filter(game => game.timeClass === 'sample')
+  const exampleReports = Object.entries(study.reports).filter(([id]) => id === sample.id)
+  const exampleAttempts = Object.entries(study.attempts).filter(([id]) => id.startsWith(sample.id + '#'))
+  if (study.username) {
+    profiles['@' + study.username] = {
+      games: study.games.filter(game => game.timeClass !== 'sample'),
+      reports: study.reports, attempts: study.attempts, account: study.account, syncedAt: study.syncedAt,
+      puzzles: study.puzzles, completed: study.completed
+    }
+  }
+
+  const saved = profiles['@' + username]
+  delete profiles['@' + username]
+  return {
+    ...study, username, profiles, account: mergeProfile(saved?.account, account), syncedAt: saved?.syncedAt,
+    games: [...(saved?.games || []), ...examples],
+    reports: { ...saved?.reports, ...Object.fromEntries(exampleReports) },
+    attempts: { ...saved?.attempts, ...Object.fromEntries(exampleAttempts) },
+    puzzles: study.username ? saved?.puzzles : study.puzzles,
+    completed: (study.username ? saved?.completed : study.completed) || {}
+  }
+}
+
+function mergeProfile(saved, profile) {
+  if (!profile) return saved ?? null
+  return {
+    ...profile, avatar: profile.avatar ?? saved?.avatar ?? null,
+    ratings: profile.publicStats ? profile.ratings : saved?.ratings ?? profile.ratings,
+    publicStats: profile.publicStats ?? saved?.publicStats ?? null
+  }
+}
+
+export function mergeGames(study, games, now = Date.now()) {
+  const merged = new Map([...study.games, ...games].map(game => [game.id, game]))
+  const allGames = [...merged.values()].sort((first, second) => (second.endTime || 0) - (first.endTime || 0))
+  return { ...study, games: allGames, syncedAt: now }
+}

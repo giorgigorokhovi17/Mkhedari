@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLine, ArrowRight, BookOpen, ChevronRight, Crown, History, House, Puzzle, Target, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowRight, BookOpen, ChartNoAxesColumnIncreasing, ChevronRight, Crown, History, House, Puzzle, Target, X } from 'lucide-react'
 import { orderedDrills, sample, schedule } from './study-data.mjs'
 import { Overview, Games, ImportDialog, Empty, PageTitle } from './Overview.jsx'
 import { Review, Practice, PracticeMenu, PracticeWaiting, Openings, Endgames } from './Study.jsx'
 import { AccountCard, AccountDialog } from './Account.jsx'
 import { PuzzleHome, PuzzleSession, filterName } from './Puzzles.jsx'
 import { UpdatesButton } from './Updates.jsx'
+import { PlayerStats } from './Stats.jsx'
+import { mergeGames, trackAccount } from './accounts.mjs'
 import { recordPuzzle } from './puzzle-data.mjs'
 import './style.css'
 
@@ -17,7 +19,8 @@ const navigation = [
   { id: 'practice', label: 'Practice', icon: Target },
   { id: 'puzzles', label: 'Puzzles', icon: Puzzle },
   { id: 'openings', label: 'Openings', icon: BookOpen },
-  { id: 'endgames', label: 'Endgames', icon: Crown }
+  { id: 'endgames', label: 'Endgames', icon: Crown },
+  { id: 'stats', label: 'Stats', icon: ChartNoAxesColumnIncreasing }
 ]
 const initial = { username: '', games: [], reports: {}, attempts: {}, completed: {}, profiles: {} }
 
@@ -66,6 +69,8 @@ function App() {
   const [storageError, setStorageError] = useState(false)
   const stopping = useRef(false)
   const running = useRef(false)
+  const syncInProgress = useRef(false)
+  const startupSync = useRef(null)
 
   const latest = useRef(null)
   const workspace = useRef(null)
@@ -99,7 +104,7 @@ function App() {
       if (index >= 0 && index < navigation.length) {
         event.preventDefault()
         navigate(navigation[index].id)
-      } else if (event.key.toLowerCase() === 'i' && !job) {
+      } else if (event.key.toLowerCase() === 'i' && !job && !syncing) {
         event.preventDefault()
         setShowImport(true)
       }
@@ -153,67 +158,59 @@ function App() {
     setDrillId(null)
   }
 
-  async function loadProfile(username) {
-    try {
-      const account = await window.study.profile(username)
-      setStudy(previous => previous.username === username ? { ...previous, account } : previous)
-    } catch {}
-  }
-
+  // Refresh the tracked account on launch, including profiles saved before Stats existed.
   useEffect(() => {
-    if (study.username && study.account?.username?.toLowerCase() !== study.username) void loadProfile(study.username)
-  }, [study.username])
-
-  // Pick up new games for the tracked account when the app opens.
-  useEffect(() => {
-    if (!study.username || Date.now() - (study.syncedAt || 0) < 3 * 3600000) return
-    const timer = setTimeout(() => { importByName(study.username, true).catch(() => {}) }, 1500)
-    return () => clearTimeout(timer)
+    const oldest = Math.min(study.syncedAt || 0, study.account?.publicStats?.fetchedAt || 0)
+    if (!study.username || Date.now() - oldest < 3 * 3600000) return
+    startupSync.current = setTimeout(() => { importByName(study.username, true).catch(() => {}) }, 1500)
+    return () => clearTimeout(startupSync.current)
   }, [])
 
-  async function syncAccount(name) {
-    setSyncing(true)
-    setMessage('')
+  async function syncAccount(name, fromAccountDialog = false) {
     try {
       await importByName(name)
-      setShowAccount(false)
+      if (fromAccountDialog) setShowAccount(false)
     }
     catch (error) { setMessage(cleanError(error)) }
-    finally { setSyncing(false) }
   }
 
   async function importByName(name, quiet = false) {
-    const { username, games } = await window.study.importGames(name)
-    setStudy(previous => {
-      const profiles = { ...previous.profiles }
-      if (previous.username && previous.username !== username) {
-        profiles['@' + previous.username] = {
-          games: previous.games.filter(game => game.timeClass !== 'sample'),
-          reports: previous.reports, attempts: previous.attempts, account: previous.account, syncedAt: previous.syncedAt
-        }
+    if (!quiet) clearTimeout(startupSync.current)
+    if (syncInProgress.current) {
+      if (quiet) return
+      throw new Error('An account sync is already in progress. Try again when it finishes.')
+    }
+    syncInProgress.current = true
+    setSyncing(true)
+    if (!quiet) setMessage('')
+    const username = name.trim().toLowerCase()
+    try {
+      const remembered = study.username === username || Object.hasOwn(study.profiles, '@' + username)
+      const account = await window.study.profile(username).catch(error => {
+        if (!remembered) throw error
+        return null
+      })
+      setStudy(previous => trackAccount(previous, username, account))
+
+      let syncMessage
+      try {
+        const { games } = await window.study.importGames(username)
+        setStudy(previous => mergeGames(previous, games))
+        syncMessage = games.length ? `Synced ${games.length} games for ${username}.` : `No recent standard games found for ${username}.`
+        if (!account?.publicStats) syncMessage += ' Chess.com stats could not be refreshed.'
+      } catch (error) {
+        syncMessage = `Account saved. Games could not be synced. ${cleanError(error)}`
       }
-      const account = previous.username === username ? previous : profiles['@' + username] || initial
-      const examples = previous.games.filter(game => game.timeClass === 'sample')
-      const merged = new Map([...account.games, ...examples, ...games].map(game => [game.id, game]))
-      const allGames = [...merged.values()].sort((first, second) => (second.endTime || 0) - (first.endTime || 0))
-      const ids = new Set(allGames.map(game => game.id))
-      const sampleReports = Object.entries(previous.reports).filter(([id]) => id === sample.id)
-      const sampleAttempts = Object.entries(previous.attempts).filter(([id]) => id.startsWith(sample.id + '#'))
-      const reports = { ...account.reports, ...Object.fromEntries(sampleReports) }
-      const attempts = { ...account.attempts, ...Object.fromEntries(sampleAttempts) }
-      delete profiles['@' + username]
-      return {
-        ...previous, username, profiles, games: allGames, syncedAt: Date.now(),
-        account: previous.username === username ? previous.account : account.account || null,
-        reports: Object.fromEntries(Object.entries(reports).filter(([id]) => ids.has(id))),
-        attempts: Object.fromEntries(Object.entries(attempts).filter(([id]) => ids.has(id.slice(0, id.lastIndexOf('#')))))
+
+      if (!quiet) {
+        setShowImport(false)
+        if (tab !== 'stats') navigate('games')
+        setMessage(syncMessage)
       }
-    })
-    void loadProfile(username)
-    if (quiet) return
-    setShowImport(false)
-    navigate('games')
-    setMessage(games.length ? 'Synced ' + games.length + ' games for ' + username + '.' : 'No recent standard games found for ' + username + '.')
+    } finally {
+      syncInProgress.current = false
+      setSyncing(false)
+    }
   }
 
   async function runAnalysis(games, batch = false) {
@@ -301,7 +298,7 @@ function App() {
     <main className="workspace" ref={workspace}>
       <div className="topbar">
         <div className="crumb">{navigation.find(item => item.id === tab).label}{currentGame && <> <ChevronRight size={14} /> {currentGame.opponent}</>}</div>
-        <button className="button secondary" onClick={() => setShowImport(true)} disabled={!!job} title="Import games (Ctrl+I)"><ArrowDownToLine size={16} /> Import games</button>
+        <button className="button secondary" onClick={() => setShowImport(true)} disabled={!!job || syncing} title="Import games (Ctrl+I)"><ArrowDownToLine size={16} /> Import games</button>
       </div>
       <div className="content">
         {(message || storageError) && <div className="notice" role="status">
@@ -345,6 +342,8 @@ function App() {
           onPuzzles={() => openPuzzles({ kind: 'phase', value: 'opening' })} />}
         {tab === 'endgames' && <Endgames complete={study.completed} onComplete={completeLesson}
           onPuzzles={value => openPuzzles({ kind: value === 'endgame' ? 'phase' : 'theme', value })} />}
+        {tab === 'stats' && <PlayerStats study={study} drills={allDrills} busy={syncing || !!job}
+          onConnect={() => setShowImport(true)} onSync={() => syncAccount(study.username)} onManage={() => setShowAccount(true)} />}
       </div>
       {job?.batch && tab !== 'games' && <div className="batch-float" role="status">
         <span className="spinner" /> Analyzing game {job.index + 1} of {job.total}
@@ -356,7 +355,7 @@ function App() {
       games={study.games.filter(game => game.timeClass !== 'sample').length}
       analyzed={study.games.filter(game => game.timeClass !== 'sample' && study.reports[game.id]).length}
       syncedAt={study.syncedAt} others={Object.keys(study.profiles).map(key => key.slice(1))} busy={syncing || !!job}
-      onSync={() => syncAccount(study.username)} onSwitch={name => syncAccount(name)}
+      onSync={() => syncAccount(study.username, true)} onSwitch={name => syncAccount(name, true)}
       onChange={() => { setShowAccount(false); setShowImport(true) }} onClose={() => setShowAccount(false)} />}
     {showImport && <ImportDialog username={study.username} onImport={importByName} onClose={() => setShowImport(false)} />}
   </div>

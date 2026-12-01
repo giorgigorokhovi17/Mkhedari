@@ -84,23 +84,47 @@ export async function fetchProfile(input, fetchJson, fetchImage) {
   const root = origin + '/pub/player/' + username
   // One request at a time, as Chess.com's Published-Data API asks of clients.
   const player = await fetchJson(root)
-  const stats = await fetchJson(root + '/stats').catch(() => ({}))
+  const stats = await fetchJson(root + '/stats').catch(() => null)
+  const number = value => Number.isFinite(value) ? value : null
+  const ratingsByMode = {}
+  for (const [mode, data] of Object.entries(stats || {})) {
+    if (!/^[a-z0-9]+_(rapid|blitz|bullet|daily)$/.test(mode) || !data) continue
+    const record = data.record
+    ratingsByMode[mode] = {
+      current: number(data.last?.rating), best: number(data.best?.rating), lastPlayed: number(data.last?.date),
+      ...(record && { record: { win: number(record.win), loss: number(record.loss), draw: number(record.draw) } })
+    }
+  }
   const ratings = {}
   for (const kind of ['rapid', 'blitz', 'bullet', 'daily']) {
-    const rating = stats?.['chess_' + kind]?.last?.rating
-    if (Number.isFinite(rating)) ratings[kind] = rating
+    const rating = ratingsByMode['chess_' + kind]?.current
+    if (rating != null) ratings[kind] = rating
   }
+  const rush = result => Number.isFinite(result?.score)
+    ? { score: result.score, attempts: number(result.total_attempts) }
+    : null
   let avatar = null
   if (typeof player?.avatar === 'string' && /^https:\/\/images\.chesscomfiles\.com\//.test(player.avatar)) {
     avatar = await fetchImage(player.avatar).catch(() => null)
   }
-  const text = value => typeof value === 'string' ? value.slice(0, 60) : null
+  const text = value => typeof value === 'string' ? value.slice(0, 120) : null
+  const fetchedAt = Date.now()
   return {
     username: text(player?.username) || username,
     name: text(player?.name),
     title: text(player?.title),
     country: typeof player?.country === 'string' ? player.country.split('/').pop().slice(0, 3) : null,
-    joined: Number.isFinite(player?.joined) ? player.joined : null,
-    avatar, ratings, fetchedAt: Date.now()
+    location: text(player?.location), league: text(player?.league), status: text(player?.status),
+    joined: number(player?.joined), lastOnline: number(player?.last_online), followers: number(player?.followers),
+    verified: player?.verified === true, avatar, ratings, fetchedAt,
+    publicStats: stats ? {
+      fetchedAt, ratingsByMode, fide: number(stats.fide) ?? number(player?.fide),
+      puzzles: {
+        current: number(stats.tactics?.last?.rating), highest: number(stats.tactics?.highest?.rating),
+        lowest: number(stats.tactics?.lowest?.rating), rushBest: rush(stats.puzzle_rush?.best),
+        rushDaily: rush(stats.puzzle_rush?.daily)
+      },
+      lessons: { highest: number(stats.lessons?.highest?.rating), lowest: number(stats.lessons?.lowest?.rating) }
+    } : null
   }
 }

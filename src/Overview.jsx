@@ -134,12 +134,12 @@ export function ImportDialog({ username, onImport, onClose }) {
         <button className="icon-button" type="button" onClick={onClose} aria-label="Close import" disabled={busy}><X size={21} /></button>
       </div>
       <h2>Import from Chess.com</h2>
-      <p>Enter your public username to fetch up to 25 recent finished games.</p>
+      <p>Enter your public username to save the account, load its stats, and import up to 25 recent finished games.</p>
       <label htmlFor="username">Chess.com username</label>
       <input id="username" autoFocus value={name} onChange={event => setName(event.target.value)} required
         spellCheck="false" autoComplete="off" maxLength={30} placeholder="Your username" />
       {error && <p className="error" role="alert">{error}</p>}
-      <p className="fair-note"><ShieldCheck size={14} /> Reads only your public, finished games. Mkhedari never signs in to Chess.com and never sees games in progress.</p>
+      <p className="fair-note"><ShieldCheck size={14} /> Mkhedari reads your public profile, stats, and finished games without signing in.</p>
       <button className="button primary" type="submit" disabled={busy || !name.trim()}>
         {busy ? <><span className="spinner" /> Importing…</> : <>Import games <ArrowRight size={16} /></>}
       </button>

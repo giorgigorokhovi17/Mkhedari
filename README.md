@@ -27,13 +27,17 @@ The Windows downloads in `release/` are `Mkhedari-Setup-<version>.exe`, an insta
 
 On Windows the app uses its own title bar with the native minimize, maximize and close buttons. On Windows 11 the title bar and sidebar use the Mica backdrop. Import and analysis progress shows on the taskbar button. The window remembers its size and position, and opening the app a second time switches to the running window.
 
-Keyboard shortcuts: **Ctrl+1** to **Ctrl+7** switch sections, and **Ctrl+I** opens Import games.
+Keyboard shortcuts: **Ctrl+1** to **Ctrl+7** switch sections, **Ctrl+,** opens Settings, and **Ctrl+I** opens Import games.
 
 ## Update the Windows app
 
 Install version 0.1.1 or later once using the Windows installer. For future releases, choose **Check for updates** in the sidebar, then **Download update** and **Restart and update**. Your saved study progress carries over. Portable and source builds use manual updates.
 
 To ship an update, increase the version in `package.json` and run `corepack pnpm dist`. Create a stable release with the matching `v<version>` tag in [Mkhedari on GitHub](https://github.com/giorgigorokhovi17/Mkhedari). Attach `latest.yml`, `Mkhedari-Setup-<version>.exe`, and its `.blockmap` from the same build. Publish the release after all files are attached. You can also attach the portable `.exe` as a separate download.
+
+## Settings
+
+Open **Settings** in the sidebar or press **Ctrl+,**. Preview board colors, coordinates, arrows, legal-move dots, animation, puzzle orientation, and the Cburnett and Merida piece sets. Switch the interface between Dark, Light, and Follow Windows, or adjust the accent, text size, sidebar, motion, and sounds. Training preferences include the daily puzzle goal, timers, auto-advance, hints, and coach overrides. Settings stay the same when you switch accounts, and each section can be reset independently.
 
 ## Fair play and security
 
@@ -79,4 +83,4 @@ Mkhedari is licensed under GPL-3.0-only. See [LICENSE](LICENSE).
 - [Stockfish.js 19.0.1](https://github.com/nmrugg/stockfish.js/tree/v19.0.1) provides the GPLv3 Stockfish engine and its corresponding source. Mkhedari uses the single-threaded lite engine.
 - [Lichess puzzle database](https://database.lichess.org/#puzzles) provides the bundled puzzles under CC0. Rebuild the set with `node scripts/build-puzzles.mjs <path to lichess_db_puzzle.csv.zst>`.
 - [Lichess chess-openings](https://github.com/lichess-org/chess-openings/tree/3ba6b20d31b2e6125cb0e6a2e792f400717d9d39) provides opening names and positions under CC0.
-- [Cburnett chess pieces](https://github.com/lichess-org/lila/blob/master/COPYING.md) by Colin M. L. Burnett are redistributed under GPLv2 or later.
+- [Cburnett chess pieces](https://github.com/lichess-org/lila/tree/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/public/piece/cburnett) by Colin M. L. Burnett and [Merida chess pieces](https://github.com/lichess-org/lila/tree/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/public/piece/merida) by Armando Hernandez Marroquin are redistributed under [GPLv2 or later](https://github.com/lichess-org/lila/blob/5233cf9c6654dc1444ab298e67a9e87bd1a6e1e4/COPYING.md).

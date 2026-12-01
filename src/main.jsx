@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLine, ArrowRight, BookOpen, ChartNoAxesColumnIncreasing, ChevronRight, Crown, History, House, Puzzle, Target, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowRight, BookOpen, ChartNoAxesColumnIncreasing, ChevronRight, Crown, History, House, Puzzle, Settings as Gear, Target, X } from 'lucide-react'
 import { orderedDrills, sample, schedule } from './study-data.mjs'
 import { Overview, Games, ImportDialog, Empty, PageTitle } from './Overview.jsx'
 import { Review, Practice, PracticeMenu, PracticeWaiting, Openings, Endgames } from './Study.jsx'
@@ -8,7 +8,10 @@ import { AccountCard, AccountDialog } from './Account.jsx'
 import { PuzzleHome, PuzzleSession, filterName } from './Puzzles.jsx'
 import { UpdatesButton } from './Updates.jsx'
 import { PlayerStats } from './Stats.jsx'
-import { mergeGames, trackAccount } from './accounts.mjs'
+import { Settings } from './Settings.jsx'
+import { Preferences } from './preferences.jsx'
+import { readSettings } from './settings.mjs'
+import { mergeGames, restoreStudy, trackAccount } from './accounts.mjs'
 import { recordPuzzle } from './puzzle-data.mjs'
 import './style.css'
 
@@ -22,17 +25,15 @@ const navigation = [
   { id: 'endgames', label: 'Endgames', icon: Crown },
   { id: 'stats', label: 'Stats', icon: ChartNoAxesColumnIncreasing }
 ]
-const initial = { username: '', games: [], reports: {}, attempts: {}, completed: {}, profiles: {} }
-
 function readStudy() {
   // The save file is the source of truth; older versions kept everything in localStorage.
   for (const read of [() => window.study.loadStudy(), () => localStorage.getItem(storageKey)]) {
     try {
       const text = read()
-      if (text) return { ...initial, ...JSON.parse(text) }
+      if (text) return restoreStudy(JSON.parse(text))
     } catch {}
   }
-  return initial
+  return restoreStudy()
 }
 
 const shell = new URLSearchParams(location.search)
@@ -74,6 +75,25 @@ function App() {
 
   const latest = useRef(null)
   const workspace = useRef(null)
+  const { settings } = study
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const system = matchMedia('(prefers-color-scheme: dark)')
+    const applyTheme = () => {
+      const theme = settings.interface.theme === 'system' ? (system.matches ? 'dark' : 'light') : settings.interface.theme
+      root.dataset.theme = theme
+      window.study?.appearance?.(theme)
+    }
+    root.dataset.boardTheme = settings.board.theme
+    root.dataset.accent = settings.interface.accent
+    root.dataset.sidebar = settings.interface.compact ? 'compact' : 'full'
+    root.dataset.motion = settings.interface.reduceMotion ? 'reduced' : 'normal'
+    root.dataset.pieceAnimation = settings.board.animation
+    root.style.setProperty('--ui-scale', settings.interface.scale / 100)
+    applyTheme()
+    if (settings.interface.theme === 'system') system.addEventListener('change', applyTheme)
+    return () => system.removeEventListener('change', applyTheme)
+  }, [settings.board, settings.interface])
   useEffect(() => { workspace.current?.scrollTo({ top: 0 }) }, [tab, gameId, practiceScope, puzzleFilter, drillId])
   useEffect(() => {
     const text = JSON.stringify(study)
@@ -92,7 +112,7 @@ function App() {
   }, [])
   useEffect(() => window.study.onProgress(setProgress), [])
 
-  const sectionLabel = navigation.find(item => item.id === tab).label
+  const sectionLabel = tab === 'settings' ? 'Settings' : navigation.find(item => item.id === tab).label
   useEffect(() => {
     document.title = 'Mkhedari – ' + sectionLabel
   }, [sectionLabel])
@@ -104,6 +124,9 @@ function App() {
       if (index >= 0 && index < navigation.length) {
         event.preventDefault()
         navigate(navigation[index].id)
+      } else if (event.key === ',') {
+        event.preventDefault()
+        navigate('settings')
       } else if (event.key.toLowerCase() === 'i' && !job && !syncing) {
         event.preventDefault()
         setShowImport(true)
@@ -277,7 +300,7 @@ function App() {
     return saved
   }
 
-  return <div className="app-shell">
+  return <Preferences.Provider value={settings}><div className="app-shell">
     <TitleBar section={sectionLabel} detail={currentGame?.opponent || (tab === 'puzzles' && puzzleFilter ? filterName(puzzleFilter) : null)} />
     <div className="layout">
     <aside className="sidebar">
@@ -293,11 +316,13 @@ function App() {
       )}</nav>
       <AccountCard username={study.username} account={study.account} onOpen={() => setShowAccount(true)}
         gameCount={study.games.filter(game => game.timeClass !== 'sample').length} />
+      <button className={'nav settings-button' + (tab === 'settings' ? ' active' : '')} aria-label="Settings" title="Settings (Ctrl+,)"
+        aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')}><Gear size={17} /><span>Settings</span></button>
       {window.study?.updates && <UpdatesButton updates={window.study.updates} busy={syncing || !!job} saveBeforeRestart={saveBeforeRestart} />}
     </aside>
     <main className="workspace" ref={workspace}>
       <div className="topbar">
-        <div className="crumb">{navigation.find(item => item.id === tab).label}{currentGame && <> <ChevronRight size={14} /> {currentGame.opponent}</>}</div>
+        <div className="crumb">{sectionLabel}{currentGame && <> <ChevronRight size={14} /> {currentGame.opponent}</>}</div>
         <button className="button secondary" onClick={() => setShowImport(true)} disabled={!!job || syncing} title="Import games (Ctrl+I)"><ArrowDownToLine size={16} /> Import games</button>
       </div>
       <div className="content">
@@ -344,6 +369,9 @@ function App() {
           onPuzzles={value => openPuzzles({ kind: value === 'endgame' ? 'phase' : 'theme', value })} />}
         {tab === 'stats' && <PlayerStats study={study} drills={allDrills} busy={syncing || !!job}
           onConnect={() => setShowImport(true)} onSync={() => syncAccount(study.username)} onManage={() => setShowAccount(true)} />}
+        {tab === 'settings' && <Settings settings={settings} onChange={(section, values) => setStudy(previous => ({
+          ...previous, settings: readSettings({ ...previous.settings, [section]: values })
+        }))} />}
       </div>
       {job?.batch && tab !== 'games' && <div className="batch-float" role="status">
         <span className="spinner" /> Analyzing game {job.index + 1} of {job.total}
@@ -358,7 +386,7 @@ function App() {
       onSync={() => syncAccount(study.username, true)} onSwitch={name => syncAccount(name, true)}
       onChange={() => { setShowAccount(false); setShowImport(true) }} onClose={() => setShowAccount(false)} />}
     {showImport && <ImportDialog username={study.username} onImport={importByName} onClose={() => setShowImport(false)} />}
-  </div>
+  </div></Preferences.Provider>
 }
 
 createRoot(document.getElementById('root')).render(<App />)

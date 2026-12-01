@@ -30,7 +30,7 @@ let fairPlay
 const fenPattern = /^[pnbrqkPNBRQK1-8/]{15,71} [wb] (?:-|[KQkq]{1,4}) (?:-|[a-h][36]) \d{1,3} \d{1,4}$/
 
 if (isWindows) app.setAppUserModelId('com.chessstudy.app')
-nativeTheme.themeSource = 'dark'
+nativeTheme.themeSource = 'system'
 
 if (!process.env.CHESS_STUDY_TEST_PROFILE && !app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance', () => {
@@ -167,6 +167,14 @@ app.whenReady().then(() => {
   if (app.isPackaged) Menu.setApplicationMenu(null)
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
+  ipcMain.on('study:appearance', (event, theme) => {
+    if (!isWindows || event.sender !== window?.webContents || !['dark', 'light'].includes(theme)) return
+    const light = theme === 'light'
+    window.setTitleBarOverlay({
+      color: light ? '#eceaf6' : supportsMica ? '#00000000' : '#141520',
+      symbolColor: light ? '#292339' : '#d6d1ea', height: titleBarHeight
+    })
+  })
   fairPlay = new FairPlay(join(app.getPath('userData'), 'verified-games.json'), fetchChessJson, [sample.pgn])
   let unavailable
   if (!isWindows || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) {

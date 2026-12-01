@@ -6,6 +6,7 @@ import { Board } from './Board.jsx'
 import { capitalize, colorName, PageTitle } from './Overview.jsx'
 import { endgames, lessons, topics } from './study-data.mjs'
 import { ClassIcon, moveClasses } from './classes.jsx'
+import { playSound, usePreferences } from './preferences.jsx'
 
 function scoreLabel(score, color) {
   if (!score) return '—'
@@ -71,7 +72,7 @@ export function Review({ game, report, progress, busy, onBack, onAnalyze, onPrac
   }, [line])
   const boardMove = line ? compared?.last : highlighted
   const orientation = flipped ? (game.color === 'w' ? 'b' : 'w') : game.color
-  const arrows = current?.best ? [{ from: current.best.uci.slice(0, 2), to: current.best.uci.slice(2, 4), color: '#7fb24f' }] : []
+  const arrows = current?.best ? [{ from: current.best.uci.slice(0, 2), to: current.best.uci.slice(2, 4), color: 'var(--board-arrow)' }] : []
   const badge = current && highlighted ? { square: highlighted.to, cls: current.cls } : null
 
   function step(delta) {
@@ -297,6 +298,7 @@ export function PracticeWaiting({ game, report, progress, analyzing, busy, onAna
 }
 
 export function Practice({ drill, game, queue, attempts, onSelect, onRecord, onNext, onGame, onBack }) {
+  const settings = usePreferences()
   const [hint, setHint] = useState(false)
   const [status, setStatus] = useState('')
   const [finished, setFinished] = useState(false)
@@ -309,6 +311,7 @@ export function Practice({ drill, game, queue, attempts, onSelect, onRecord, onN
   useEffect(() => () => { alive.current = false }, [])
 
   function succeed(move, text) {
+    playSound('correct', settings.interface)
     setStatus(text)
     setFinished(true)
     setLast([move.from, move.to])
@@ -318,6 +321,7 @@ export function Practice({ drill, game, queue, attempts, onSelect, onRecord, onN
   }
 
   function fail(move) {
+    playSound('wrong', settings.interface)
     setStatus(move.san + ' is not it. Look again — the search favored a different continuation.')
     setMark({ square: move.to, cls: 'mistake' })
     if (!notedFailure.current) onRecord(false)
@@ -386,7 +390,7 @@ export function Practice({ drill, game, queue, attempts, onSelect, onRecord, onN
             <div className="line-static"><small>Stronger line</small><strong>{drill.alternative.join(' ')}</strong></div>
             <div className="actions">{queue.length > 1 && <button className="button primary" onClick={onNext}>Next position <ArrowRight size={16} /></button>}
               <button className="button secondary" onClick={onGame}>Review the game</button></div>
-          </> : <div className="actions"><button className="button secondary" onClick={() => setHint(!hint)} disabled={checking}><Lightbulb size={16} /> {hint ? 'Hide hint' : 'Hint'}</button>
+          </> : <div className="actions">{settings.training.hints && <button className="button secondary" onClick={() => setHint(!hint)} disabled={checking}><Lightbulb size={16} /> {hint ? 'Hide hint' : 'Hint'}</button>}
             <button className="button ghost" onClick={reveal} disabled={checking}>Show solution</button></div>}
         </section>
         <section className="panel section-panel queue-panel">
@@ -473,6 +477,7 @@ function LessonCards({ items, complete, onSelect }) {
 }
 
 function GuidedLesson({ lesson, backLabel, onBack, onComplete }) {
+  const settings = usePreferences()
   const side = lesson.white ? 'w' : 'b'
   const first = new Chess(lesson.fen).turn() === side ? 0 : 1
   const frames = useMemo(() => {
@@ -531,7 +536,7 @@ function GuidedLesson({ lesson, backLabel, onBack, onComplete }) {
           <p>{done ? lesson.summary || 'Try the line again from the start, or pick another opening.' : lesson.notes[ply]}</p>
           {reveal && !done && <p className="hint"><Lightbulb size={17} /> Play {lesson.moves[ply]}.</p>}
           <div className="actions">
-            {!done && <button className="button secondary" onClick={() => setReveal(!reveal)}><CircleHelp size={16} />{reveal ? 'Hide move' : 'Show move'}</button>}
+            {!done && settings.training.hints && <button className="button secondary" onClick={() => setReveal(!reveal)}><CircleHelp size={16} />{reveal ? 'Hide move' : 'Show move'}</button>}
             <button className="button ghost" onClick={() => { setPly(first); setFlash(''); setReveal(false) }}><RotateCcw size={16} /> Restart</button>
           </div>
         </section>

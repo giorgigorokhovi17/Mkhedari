@@ -51,7 +51,6 @@ export const themes = {
 }
 
 export const startingRating = 1200
-export const dailyGoal = 10
 
 export function today(now = Date.now()) {
   const date = new Date(now)

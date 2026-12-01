@@ -3,7 +3,9 @@ import { Chess } from 'chess.js'
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, Check, ChevronRight, Crosshair, Focus, History, ListChecks, Play, Plus, Target, TrendingUp, X } from 'lucide-react'
 import { Board } from './Board.jsx'
 import { endgames, lessons, topics, trainingFocus } from './study-data.mjs'
-import { dailyGoal, puzzleRecord, today } from './puzzle-data.mjs'
+import { puzzleRecord, today } from './puzzle-data.mjs'
+import { usePreferences } from './preferences.jsx'
+import { dailyPuzzleGoal } from './settings.mjs'
 import { BookOpen, CircleCheck, Crown, Puzzle, ShieldCheck } from 'lucide-react'
 
 export const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1)
@@ -24,6 +26,7 @@ function greeting() {
 const sameDay = time => time && today(time) === today()
 
 function TodayPlan({ drills, due, puzzles, completed, onPractice, onGames, onPuzzles, onOpenings, onEndgames }) {
+  const dailyGoal = dailyPuzzleGoal(usePreferences())
   const stats = puzzleRecord(puzzles)
   const solvedToday = stats.days[today()]?.n || 0
   const nextOpening = lessons.find(lesson => !completed[lesson.id]) || lessons[0]

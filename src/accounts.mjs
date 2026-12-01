@@ -1,4 +1,10 @@
 import { sample } from './study-data.mjs'
+import { readSettings } from './settings.mjs'
+
+export function restoreStudy(saved) {
+  const initial = { username: '', games: [], reports: {}, attempts: {}, completed: {}, profiles: {} }
+  return { ...initial, ...saved, settings: readSettings(saved?.settings) }
+}
 
 export function trackAccount(study, username, account) {
   if (study.username === username) return { ...study, account: mergeProfile(study.account, account) }

@@ -5,7 +5,9 @@ import { ArrowLeft, ArrowRight, Castle, Crown, Eye, Flame, Lightbulb, Puzzle, Ro
 import { Board } from './Board.jsx'
 import { PageTitle } from './Overview.jsx'
 import puzzles from './puzzles.json'
-import { dailyGoal, matches, phases, pickPuzzle, puzzleRecord, themeGroups, themes, today } from './puzzle-data.mjs'
+import { phases, pickPuzzle, puzzleRecord, themeGroups, themes, today } from './puzzle-data.mjs'
+import { playSound, usePreferences } from './preferences.jsx'
+import { dailyPuzzleGoal } from './settings.mjs'
 
 const phaseIcons = { opening: Zap, middlegame: Swords, endgame: Crown }
 
@@ -19,6 +21,7 @@ export function filterName(filter) {
 }
 
 export function PuzzleHome({ record, onStart }) {
+  const dailyGoal = dailyPuzzleGoal(usePreferences())
   const stats = puzzleRecord(record)
   const day = stats.days[today()] || { ok: 0, n: 0 }
   const accuracy = stats.attempts ? Math.round(stats.solved / stats.attempts * 100) : null
@@ -71,6 +74,7 @@ export function PuzzleHome({ record, onStart }) {
 }
 
 export function PuzzleSession({ filter, record, onRecord, onBack }) {
+  const settings = usePreferences()
   const stats = puzzleRecord(record)
   const [puzzle, setPuzzle] = useState(() => pickPuzzle(puzzles, filter, stats.rating, stats.log))
   const [state, setState] = useState(null)
@@ -80,7 +84,8 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
   const recorded = useRef(false)
   const retrying = useRef(false)
   const solution = puzzle ? puzzle[2].split(' ') : []
-  const orientation = puzzle ? (puzzle[1].split(' ')[1] === 'w' ? 'b' : 'w') : 'w'
+  const solver = puzzle?.[1].split(' ')[1] === 'w' ? 'b' : 'w'
+  const orientation = settings.board.orientation === 'white' ? 'w' : solver
 
   function later(fn, delay) {
     timers.current.push(setTimeout(fn, delay))
@@ -108,6 +113,7 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
   function finish(won) {
     if (recorded.current) return
     recorded.current = true
+    playSound(won ? 'correct' : 'wrong', settings.interface)
     if (retrying.current) {
       setResult({ won, change: 0, retry: true })
       return
@@ -153,6 +159,12 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
   }
 
   useEffect(() => {
+    if (!settings.training.autoAdvance || state?.status !== 'solved' || result?.retry) return
+    const timer = setTimeout(nextPuzzle, 1050)
+    return () => clearTimeout(timer)
+  }, [state?.status, settings.training.autoAdvance, result?.retry])
+
+  useEffect(() => {
     function onKey(event) {
       if (document.querySelector('dialog[open]')) return
       if ((event.key === 'Enter' || event.key === 'ArrowRight') && state && ['solved', 'shown'].includes(state.status)) {
@@ -170,7 +182,7 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
   </>
 
   const expected = state && state.status === 'play' ? solution[state.ply] : null
-  const toMoveColor = orientation === 'w' ? 'White' : 'Black'
+  const toMoveColor = solver === 'w' ? 'White' : 'Black'
   const done = state && ['solved', 'shown'].includes(state.status)
   const puzzleThemes = puzzle[4].split(' ').filter(theme => themes[theme])
   const phase = ['opening', 'middlegame', 'endgame'].find(name => puzzle[4].includes(name))
@@ -183,11 +195,11 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
       <Board fen={state?.fen || puzzle[1]} orientation={orientation} last={state?.last || []}
         onMove={state?.status === 'play' ? play : undefined} label="Puzzle chessboard" badge={state?.mark}
         highlights={expected && hint >= 1 ? [expected.slice(0, 2)] : []}
-        arrows={expected && hint >= 2 ? [{ from: expected.slice(0, 2), to: expected.slice(2, 4), color: '#f2be3f' }] : []} />
+        arrows={expected && hint >= 2 ? [{ from: expected.slice(0, 2), to: expected.slice(2, 4), color: 'var(--board-hint)' }] : []} />
       <div className="study-side">
         <section className={'panel section-panel puzzle-panel ' + (state?.status || '')}>
           <div className="puzzle-turn">
-            <span className={'turn-dot ' + orientation} />
+            <span className={'turn-dot ' + solver} />
             <div>
               <h2>{done ? (state.status === 'solved' && !state.failed && result?.won ? 'Solved!' : state.status === 'solved' ? 'Solved with help' : 'Solution shown')
                 : state?.status === 'wrong' ? 'Not this move' : state?.status === 'intro' ? 'Get ready…' : 'Your turn'}</h2>
@@ -201,8 +213,8 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
           </div>}
           <div className="actions">
             {done ? <button className="button primary" onClick={nextPuzzle}>Next puzzle <ArrowRight size={16} /></button> : <>
-              <button className="button secondary" onClick={() => setHint(Math.min(2, hint + 1))} disabled={state?.status !== 'play' || hint >= 2}>
-                <Lightbulb size={16} /> {hint === 0 ? 'Hint' : 'Show the move'}</button>
+              {settings.training.hints && <button className="button secondary" onClick={() => setHint(Math.min(2, hint + 1))} disabled={state?.status !== 'play' || hint >= 2}>
+                <Lightbulb size={16} /> {hint === 0 ? 'Hint' : 'Show the move'}</button>}
               <button className="button ghost" onClick={showSolution} disabled={!state || !['play', 'wrong'].includes(state.status)}><Eye size={16} /> Solution</button>
             </>}
             {done && <button className="button ghost" onClick={() => { retrying.current = true; setPuzzle([...puzzle]) }}><RotateCcw size={15} /> Retry</button>}

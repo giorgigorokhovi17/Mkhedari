@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ClassIcon } from './classes.jsx'
+import { playSound, usePreferences } from './preferences.jsx'
 
 const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
 const assets = import.meta.env.BASE_URL
-const pieceImage = piece => assets + 'pieces/' + piece.color + piece.type.toUpperCase() + '.svg'
+const pieceImage = (piece, set) => assets + 'pieces/' + set + '/' + piece.color + piece.type.toUpperCase() + '.svg'
 
 function squareXY(square, orientation) {
   const file = square.charCodeAt(0) - 97
@@ -59,6 +60,9 @@ function arrowShape(from, to, orientation) {
 }
 
 export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Chessboard', arrows = [], badge = null, highlights = [] }) {
+  const preferences = usePreferences()
+  const options = preferences.board
+  const set = preferences.pieces.set
   const chess = useMemo(() => new Chess(fen), [fen])
   const tracked = useRef({ fen: null, pieces: [] })
   if (tracked.current.fen !== fen) tracked.current = { fen, pieces: trackPieces(tracked.current.pieces, chess) }
@@ -84,6 +88,7 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
   function play(move) {
     setSelection(null)
     setPromotion(null)
+    playSound(/[+#]$/.test(move.san) ? 'check' : move.captured ? 'capture' : 'move', preferences.interface)
     onMove(move)
   }
 
@@ -116,7 +121,7 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
   function pointerDown(event) {
     const point = locate(event)
     if (event.button === 2) {
-      rightStart.current = point.square
+      if (options.arrows) rightStart.current = point.square
       return
     }
     if (event.button !== 0) return
@@ -175,7 +180,7 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
   const promoting = onMove && promotion?.fen === fen ? promotion : null
   const promoteXY = promoting ? squareXY(promoting.to, orientation) : null
 
-  return <div className="board-frame">
+  return <div className={'board-frame coordinates-' + options.coordinates}>
     <div className={'board-area' + (onMove ? ' interactive' : '') + (drag?.moved ? ' dragging' : '')} ref={area}
       onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}
       onPointerCancel={() => setDrag(null)} onContextMenu={event => event.preventDefault()}>
@@ -183,15 +188,15 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
         {[...ranks].flatMap((rank, row) => [...files].map((file, column) => {
           const square = file + rank
           const piece = chess.get(square)
-          const possible = choices.some(move => move.to === square)
+          const possible = options.legalDots && choices.some(move => move.to === square)
           const className = ['square', (row + column) % 2 ? 'dark' : 'light',
-            last.includes(square) && 'last', active === square && 'selected', possible && 'possible',
-            possible && piece && 'capture', checked === square && 'check', highlights.includes(square) && 'hint',
+            options.lastMove && last.includes(square) && 'last', active === square && 'selected', possible && 'possible',
+            possible && piece && 'capture', checked === square && 'check', options.arrows && highlights.includes(square) && 'hint',
             drag?.moved && drag.over === square && legalTargets?.includes(square) && 'drop-target',
             onMove && piece?.color === chess.turn() && 'movable'].filter(Boolean).join(' ')
           const contents = <>
-            {!column && <span className="rank" aria-hidden="true">{rank}</span>}
-            {row === 7 && <span className="file" aria-hidden="true">{file}</span>}
+            {options.coordinates === 'inside' && !column && <span className="rank" aria-hidden="true">{rank}</span>}
+            {options.coordinates === 'inside' && row === 7 && <span className="file" aria-hidden="true">{file}</span>}
           </>
           const name = square + (piece ? ' ' + (piece.color === 'w' ? 'white ' : 'black ') + pieceNames[piece.type] : '')
           return onMove
@@ -200,6 +205,10 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
             : <div key={square} className={className} title={name}>{contents}</div>
         }))}
       </div>
+      {options.coordinates === 'outside' && <>
+        <div className="board-ranks" aria-hidden="true">{[...ranks].map(rank => <span key={rank}>{rank}</span>)}</div>
+        <div className="board-files" aria-hidden="true">{[...files].map(file => <span key={file}>{file}</span>)}</div>
+      </>}
       <div className="pieces" aria-hidden="true">
         {pieces.map(piece => {
           const { x, y } = squareXY(piece.square, orientation)
@@ -209,18 +218,18 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
             : { transform: 'translate(' + x * 100 + '%, ' + y * 100 + '%)' }
           if (!dragging && dropped.current?.id === piece.id && dropped.current.fen !== fen) style.transition = 'none'
           const className = 'piece' + (piece.gone ? ' gone' : '') + (piece.fresh ? ' fresh' : '') + (dragging ? ' lifted' : '')
-          return <img key={piece.id} className={className} style={style} src={pieceImage(piece)} alt="" draggable="false" />
+          return <img key={piece.id} className={className} style={style} src={pieceImage(piece, set)} alt="" draggable="false" />
         })}
       </div>
-      {(arrows.length > 0 || userMarks.arrows.length > 0 || userMarks.circles.length > 0) &&
+      {options.arrows && (arrows.length > 0 || userMarks.arrows.length > 0 || userMarks.circles.length > 0) &&
         <svg className="arrows" viewBox="0 0 800 800" aria-hidden="true">
           {userMarks.circles.map(square => {
             const { x, y } = squareXY(square, orientation)
             return <circle key={'c' + square} cx={x * 100 + 50} cy={y * 100 + 50} r="44" className="mark-circle" />
           })}
-          {[...arrows, ...userMarks.arrows.map(arrow => ({ ...arrow, color: '#f0a43a' }))].map((arrow, index) => {
+          {[...arrows, ...userMarks.arrows.map(arrow => ({ ...arrow, color: 'var(--board-mark)' }))].map((arrow, index) => {
             const shape = arrowShape(arrow.from, arrow.to, orientation)
-            return <polygon key={index} points={shape.points} transform={shape.transform} fill={arrow.color || '#7fb24f'} opacity=".82" />
+            return <polygon key={index} points={shape.points} transform={shape.transform} fill={arrow.color || 'var(--board-arrow)'} opacity=".82" />
           })}
         </svg>}
       {badge && (() => {
@@ -235,7 +244,7 @@ export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Ches
         {['q', 'n', 'r', 'b'].map(type => {
           const move = promoting.options.find(option => option.promotion === type)
           return move && <button key={type} type="button" aria-label={pieceNames[type]} onClick={() => play(move)}>
-            <img src={pieceImage({ color: chess.turn(), type })} alt="" draggable="false" />
+            <img src={pieceImage({ color: chess.turn(), type }, set)} alt="" draggable="false" />
           </button>
         })}
         <button type="button" className="promotion-cancel" aria-label="Cancel" onClick={() => setPromotion(null)}>✕</button>

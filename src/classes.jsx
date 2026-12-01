@@ -3,16 +3,16 @@ import { ArrowRight, BookOpen, Check, Star, ThumbsUp, X } from 'lucide-react'
 
 // Move classifications, in the order they appear in the game summary.
 export const moveClasses = {
-  brilliant: { headline: 'is brilliant', label: 'Brilliant', color: '#26c2a3', glyph: '!!' },
-  best: { headline: 'is best', label: 'Best', color: '#81b64c', icon: Star },
-  excellent: { headline: 'is excellent', label: 'Excellent', color: '#7fb24f', icon: ThumbsUp },
-  good: { headline: 'is good', label: 'Good', color: '#77a58b', icon: Check },
-  book: { headline: 'is a book move', label: 'Book', color: '#a88764', icon: BookOpen },
-  forced: { headline: 'is forced', label: 'Forced', color: '#8f9aa6', icon: ArrowRight },
-  inaccuracy: { headline: 'is an inaccuracy', label: 'Inaccuracy', color: '#f2be3f', glyph: '?!' },
-  mistake: { headline: 'is a mistake', label: 'Mistake', color: '#e7892e', glyph: '?' },
-  miss: { headline: 'is a missed chance', label: 'Miss', color: '#ee6d58', icon: X },
-  blunder: { headline: 'is a blunder', label: 'Blunder', color: '#d4423b', glyph: '??' }
+  brilliant: { headline: 'is brilliant', label: 'Brilliant', color: 'var(--move-brilliant)', glyph: '!!' },
+  best: { headline: 'is best', label: 'Best', color: 'var(--move-best)', icon: Star },
+  excellent: { headline: 'is excellent', label: 'Excellent', color: 'var(--move-excellent)', icon: ThumbsUp },
+  good: { headline: 'is good', label: 'Good', color: 'var(--move-good)', icon: Check },
+  book: { headline: 'is a book move', label: 'Book', color: 'var(--move-book)', icon: BookOpen },
+  forced: { headline: 'is forced', label: 'Forced', color: 'var(--move-forced)', icon: ArrowRight },
+  inaccuracy: { headline: 'is an inaccuracy', label: 'Inaccuracy', color: 'var(--move-inaccuracy)', glyph: '?!' },
+  mistake: { headline: 'is a mistake', label: 'Mistake', color: 'var(--move-mistake)', glyph: '?' },
+  miss: { headline: 'is a missed chance', label: 'Miss', color: 'var(--move-miss)', icon: X },
+  blunder: { headline: 'is a blunder', label: 'Blunder', color: 'var(--move-blunder)', glyph: '??' }
 }
 
 export function ClassIcon({ cls, size = 18 }) {

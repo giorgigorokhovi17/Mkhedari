@@ -14,6 +14,7 @@ import { accentColor, palettes, readSettings } from './settings.mjs'
 import { languages, setLanguage, t, tn, translateText } from './i18n.mjs'
 import { buildCoachProfile, prioritizePractice } from './coach.mjs'
 import { mergeGames, restoreStudy, trackAccount } from './accounts.mjs'
+import { favoritesPgn, readFavorites, toggleFavorite, withReports, writeFavorites } from './favorites.mjs'
 import { recordTrackPuzzle, trackPuzzleRecord } from './puzzle-data.mjs'
 import './style.css'
 import './shell.css'
@@ -91,6 +92,8 @@ function App() {
   const [job, setJob] = useState(null)
   const [progress, setProgress] = useState(null)
   const [storageError, setStorageError] = useState(false)
+  const [favorites, setFavorites] = useState(() => readFavorites(window.study.favorites?.load()))
+  const savedFavorites = useRef(null)
   const stopping = useRef(false)
   const running = useRef(false)
   const syncInProgress = useRef(false)
@@ -143,6 +146,26 @@ function App() {
     return () => window.removeEventListener('beforeunload', flush)
   }, [])
   useEffect(() => window.study.onProgress(setProgress), [])
+  // Favourites save straight away to their own file; a review finished later is copied into them.
+  useEffect(() => setFavorites(previous => withReports(previous, study.reports)), [study.reports])
+  useEffect(() => {
+    const text = writeFavorites(favorites)
+    if (savedFavorites.current === null) { savedFavorites.current = text; return }
+    if (savedFavorites.current === text) return
+    savedFavorites.current = text
+    window.study.favorites?.save(text).then(() => setStorageError(false), () => setStorageError(true))
+  }, [favorites])
+  function toggleFavoriteGame(game) {
+    setFavorites(previous => toggleFavorite(previous, game, study.reports[game.id], study.username))
+  }
+  async function exportFavorites(list) {
+    try {
+      const file = await window.study.favorites.exportPgn(favoritesPgn(list), list.length === 1 ? 'Mkhedari ' + versus(list[0]) : t('Mkhedari favorites'))
+      if (file) setMessage(tn(list.length, 'Saved {n} game to {file}.', 'Saved {n} games to {file}.', { file }))
+    } catch (error) {
+      setMessage(translateText(cleanError(error)))
+    }
+  }
 
   const sectionLabel = t(tab === 'settings' ? 'Settings' : navigation.find(item => item.id === tab).label)
   useEffect(() => {
@@ -172,7 +195,7 @@ function App() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const currentGame = study.games.find(game => game.id === gameId)
+  const currentGame = study.games.find(game => game.id === gameId) || favorites.find(game => game.id === gameId)
   const activeGames = study.games.some(game => game.timeClass !== 'sample')
     ? study.games.filter(game => game.timeClass !== 'sample') : study.games
   const drills = orderedDrills(activeGames, study.reports, study.attempts)
@@ -402,11 +425,13 @@ function App() {
           puzzles={study.puzzles} completed={study.completed} account={study.account} onStats={() => navigate('stats')}
           onPuzzles={openPuzzles} />}
         {tab === 'games' && (currentGame
-          ? <Review key={currentGame.id} game={currentGame} report={study.reports[currentGame.id]}
+          ? <Review key={currentGame.id} game={currentGame} report={study.reports[currentGame.id] || currentGame.report}
+            favorite={favorites.some(entry => entry.id === currentGame.id)} onFavorite={() => toggleFavoriteGame(currentGame)}
+            onExport={() => exportFavorites([favorites.find(entry => entry.id === currentGame.id) || currentGame])}
             progress={job?.id === currentGame.id ? progress : null} busy={!!job}
             onBack={() => setGameId(null)} onAnalyze={() => runAnalysis([currentGame])}
             onPractice={ply => openDrill(currentGame.id + '#' + ply)} />
-          : <Games games={study.games} reports={study.reports} username={study.username} query={query} onClearQuery={() => setQuery('')}
+          : <Games games={study.games} reports={study.reports} username={study.username} favorites={favorites} onExport={exportFavorites} query={query} onClearQuery={() => setQuery('')}
             onGame={openGame} onImport={() => setShowImport(true)} onSample={trySample}
             job={job} progress={progress} onBatch={runAnalysis} onStop={() => {
               stopping.current = true
@@ -429,7 +454,8 @@ function App() {
             onRecord={recordPuzzleResult} onBack={() => puzzleFilter.kind === 'lesson' ? openLesson('openings', 'learn') : setPuzzleFilter(null)}
             onFinishLesson={() => { completeLesson(puzzleFilter.value); openLesson('openings', 'learn') }} />
           : <PuzzleHome record={study.puzzles} coach={coach} onStart={setPuzzleFilter} />)}
-        {tab === 'openings' && <Openings key={study.username + trainingRoute} coach={coach} initialLesson={trainingRoute} complete={study.completed} onComplete={completeLesson}
+        {tab === 'openings' && <Openings key={study.username + trainingRoute} coach={coach} initialLesson={trainingRoute} complete={study.completed} onComplete={completeLesson} games={study.games}
+          onGame={openGame} onImport={() => setShowImport(true)}
           onPuzzles={() => openPuzzles({ kind: 'phase', value: 'opening' })} onLearningPuzzles={openPuzzles} />}
         {tab === 'endgames' && <Endgames key={study.username + trainingRoute} coach={coach} initialLesson={trainingRoute} complete={study.completed} onComplete={completeLesson}
           onPuzzles={value => openPuzzles({ kind: value === 'endgame' ? 'phase' : 'theme', value })} />}

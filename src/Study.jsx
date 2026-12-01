@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, Clock3, Crosshair,
-  Flag, Layers, Lightbulb, ShieldCheck, Zap, Loader2, Play, RotateCcw, Swords, Target, TrendingUp } from 'lucide-react'
+  Download, Flag, Layers, Lightbulb, ShieldCheck, Star, Zap, Loader2, Play, RotateCcw, Swords, Target, TrendingUp } from 'lucide-react'
 import { Board } from './Board.jsx'
-import { colorName, modeName, outcomeName, PageTitle, versus } from './Overview.jsx'
+import { colorName, modeName, outcomeName, PageTitle, Segmented, versus } from './Overview.jsx'
 import { formatDate, t, tn, translateText } from './i18n.mjs'
 import { endgames, lessons, topics } from './study-data.mjs'
 import { ClassIcon, moveClasses } from './classes.jsx'
 import { playSound, usePreferences } from './preferences.jsx'
 import { firstBlackOpening, lessonPuzzles, starterLessons } from './starter.mjs'
+import { LibraryFamily, LibraryIndex, LibraryLine, lineTitle, useOpeningLines, YourOpenings } from './OpeningLibrary.jsx'
+import { openingRecord } from './opening-library.mjs'
 
 function scoreLabel(score, color) {
   if (!score) return '—'
@@ -47,7 +49,7 @@ function EvalBar({ score, orientation }) {
 
 const summaryOrder = ['brilliant', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder']
 
-export function Review({ game, report, progress, busy, onBack, onAnalyze, onPractice }) {
+export function Review({ game, report, progress, busy, favorite, onBack, onAnalyze, onPractice, onFavorite, onExport }) {
   const moves = useMemo(() => {
     const chess = new Chess()
     chess.loadPgn(game.pgn)
@@ -122,7 +124,13 @@ export function Review({ game, report, progress, busy, onBack, onAnalyze, onPrac
   return <>
     <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> {t('Your games')}</button>
     <PageTitle title={versus(game)}
-      subtitle={(game.opening?.name || t('Unclassified opening')) + ' · ' + modeName(game.timeClass) + ' · ' + colorName(game.color) + ' · ' + outcomeName(game.outcome)} />
+      subtitle={(game.opening?.name || t('Unclassified opening')) + ' · ' + modeName(game.timeClass) + ' · ' + colorName(game.color) + ' · ' + outcomeName(game.outcome)}>
+      <div className="actions">
+        <button className={'button secondary favorite-toggle' + (favorite ? ' on' : '')} aria-pressed={!!favorite} onClick={onFavorite}>
+          <Star size={16} fill={favorite ? 'currentColor' : 'none'} /> {t(favorite ? 'In favorites' : 'Add to favorites')}</button>
+        <button className="button ghost" onClick={onExport}><Download size={16} /> {t('Save as PGN')}</button>
+      </div>
+    </PageTitle>
     <div className="study-grid">
       <div>
         <div className="board-with-eval">
@@ -420,7 +428,11 @@ const foundationLevels = ['starter', 'beginner']
 const experiencedLevels = ['club', 'advanced', 'expert']
 const allOpenings = [...lessons, firstBlackOpening]
 
-export function Openings({ coach, complete, initialLesson, onComplete, onPuzzles, onLearningPuzzles }) {
+export function Openings({ coach, complete, initialLesson, games = [], onComplete, onPuzzles, onLearningPuzzles, onGame, onImport }) {
+  const [view, setView] = useState('lessons')
+  const [library, setLibrary] = useState({ query: '', first: 'all', family: null, line: null })
+  const lines = useOpeningLines()
+  const record = useMemo(() => openingRecord(games), [games])
   const [active, setActive] = useState(() => [...allOpenings, ...starterLessons].find(lesson => lesson.id === initialLesson))
   const [learning, setLearning] = useState(() => initialLesson === 'learn' || initialLesson?.startsWith('learn-'))
   const foundation = foundationLevels.includes(coach.level)
@@ -428,6 +440,13 @@ export function Openings({ coach, complete, initialLesson, onComplete, onPuzzles
   const next = starterLessons.find(lesson => !complete[lesson.id])
   const firstLines = [lessons[0], firstBlackOpening]
   const recommendations = experienced ? [...coach.openings.w.slice(0, 3), ...coach.openings.b.slice(0, 3)].map(opening => opening.lessonId) : []
+  // A library line practised from memory works like an opening lesson without notes.
+  function practiceLine(line, white) {
+    setActive({ id: 'line:' + line.id, library: true, name: lineTitle(line), eco: line.eco, white, moves: line.moves, notes: {},
+      description: t('Play the line from memory. Your opponent’s moves are played for you.') })
+  }
+  if (active?.library) return <GuidedLine key={active.id + active.white} lesson={active} backLabel={lineTitle(lines.find(line => 'line:' + line.id === active.id))}
+    onBack={() => setActive(null)} onComplete={() => onComplete(active.id)} />
   if (active) return <GuidedLesson key={active.id} lesson={active} backLabel={t(active.exercises ? 'Learn chess' : 'All openings')}
     onBack={() => setActive(null)} onComplete={() => onComplete(active.id)} onPractice={() => onLearningPuzzles(lessonPuzzles(active))} />
 
@@ -441,8 +460,23 @@ export function Openings({ coach, complete, initialLesson, onComplete, onPuzzles
   const rank = lesson => Number(recommendations.includes(lesson.id))
   const cards = white => list.filter(lesson => lesson.white === white).sort((a, b) => rank(b) - rank(a))
 
+  const tabs = <Segmented value={view} onChange={value => { setView(value); setLibrary({ ...library, family: null, line: null }) }} label={t('Openings')}
+    options={[['lessons', t('Lessons')], ['library', t('Library')], ['mine', t('Your openings')]]} />
+  if (view === 'library' && !lines) return <><PageTitle title={t('Openings')}>{tabs}</PageTitle><p className="muted">{t('Loading openings…')}</p></>
+  if (view === 'library' && library.line) return <LibraryLine lines={lines} record={record} games={games} completed={complete} state={library} setState={setLibrary}
+    onPractice={practiceLine} onGame={onGame} />
+  if (view === 'library' && library.family) return <LibraryFamily lines={lines} record={record} completed={complete} state={library} setState={setLibrary} />
+  if (view === 'library') return <>
+    <PageTitle title={t('Openings')} subtitle={lines ? t('{n} named lines in {families} openings.', { n: lines.length, families: new Set(lines.map(line => line.family)).size }) : ''}>{tabs}</PageTitle>
+    <LibraryIndex lines={lines} record={record} state={library} setState={setLibrary} />
+  </>
+  if (view === 'mine') return <>
+    <PageTitle title={t('Openings')} subtitle={t('How you score with each opening in your imported games.')}>{tabs}</PageTitle>
+    <YourOpenings record={record} onImport={onImport} onFamily={family => { setView('library'); setLibrary({ query: '', first: 'all', family, line: null }) }} />
+  </>
+
   return <>
-    <PageTitle title={t('Openings')} subtitle={t('Learn the ideas behind common lines, then play them from memory.')} />
+    <PageTitle title={t('Openings')} subtitle={t('Learn the ideas behind common lines, then play them from memory.')}>{tabs}</PageTitle>
     {foundation && <>
       <section className="panel train-banner">
         <span className="stat-icon"><BookOpen size={20} /></span>
@@ -582,7 +616,7 @@ function StarterExercises({ lesson, backLabel, onBack, onPractice }) {
   </>
 }
 
-function GuidedLine({ lesson, backLabel, onBack, onComplete }) {
+export function GuidedLine({ lesson, backLabel, onBack, onComplete }) {
   const settings = usePreferences()
   const side = lesson.white ? 'w' : 'b'
   const first = new Chess(lesson.fen).turn() === side ? 0 : 1

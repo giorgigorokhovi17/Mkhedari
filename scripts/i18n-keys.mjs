@@ -6,6 +6,7 @@ import { firstBlackOpening, starterLessons } from '../src/starter.mjs'
 import { phases, puzzleTracks, themeGroups, themes } from '../src/puzzle-data.mjs'
 import { onboardingOptions, reviewThemes } from '../src/coach.mjs'
 import { accents, boardThemes, levels, modes, palettes, timeControls } from '../src/settings.mjs'
+import { openingFamilies, parseOpenings } from '../src/opening-library.mjs'
 
 const source = new URL('../src/', import.meta.url)
 
@@ -54,6 +55,7 @@ export function translationKeys() {
   add(onboardingOptions.map(option => option.label), Object.keys(reviewThemes))
   add([boardThemes, modes, levels, timeControls].flatMap(Object.values), [palettes, accents].flatMap(map => Object.values(map).map(item => item.label)))
   add(['rapid', 'blitz', 'bullet', 'daily', 'sample', 'mix', ...Object.keys(levels)].map(capitalize))
+  add(openingFamilies(parseOpenings('abcde'.split('').map(volume => readFileSync(new URL('../data/' + volume + '.tsv', import.meta.url), 'utf8')))).map(family => family.name))
   return [...keys].sort()
 }
 
@@ -76,7 +78,7 @@ export const externalKeys = [
   'Advance after a solved puzzle', 'Allow hints', 'Coach level', 'Main time control',
   'Win', 'Loss', 'Draw', 'Study example', 'white', 'black', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king', 'target',
   'Chessboard', 'Game position', 'Practice chessboard', 'Puzzle chessboard', 'Learn chess board', 'Endgame lesson chessboard',
-  'Opening lesson chessboard', 'Settings preview chessboard', 'Piece set preview chessboard',
+  'Opening lesson chessboard', 'Opening line chessboard', 'Settings preview chessboard', 'Piece set preview chessboard',
   'Brilliant', 'Best', 'Excellent', 'Good', 'Book', 'Forced', 'Inaccuracy', 'Mistake', 'Miss', 'Blunder',
   '{move} is brilliant', '{move} is best', '{move} is excellent', '{move} is good', '{move} is a book move', '{move} is forced',
   '{move} is an inaccuracy', '{move} is a mistake', '{move} is a missed chance', '{move} is a blunder',
@@ -105,7 +107,7 @@ export const externalKeys = [
   'Could not reach Chess.com. Check your connection and try again.', 'Chess.com could not find that username or archive.',
   'Chess.com is limiting requests. Try again in a few minutes.', 'In-app updates are available in the installed Windows app.',
   'This build has no update server.', 'An import is in progress.', 'An analysis is in progress.',
-  'Only finished games imported from Chess.com can be analyzed.', 'Practice positions must come from a finished, imported game.'
+  'Only finished games imported from Chess.com can be analyzed.', 'Nothing to export.', 'Practice positions must come from a finished, imported game.'
 ]
 
 export const allKeys = () => [...new Set([...translationKeys(), ...externalKeys])].sort()

@@ -4,6 +4,12 @@ contextBridge.exposeInMainWorld('study', {
   loadStudy: () => ipcRenderer.sendSync('study:load'),
   saveStudy: text => ipcRenderer.invoke('study:save', text),
   saveStudyNow: text => ipcRenderer.sendSync('study:save-now', text),
+  favorites: {
+    load: () => ipcRenderer.sendSync('favorites:load'),
+    save: text => ipcRenderer.invoke('favorites:save', text),
+    saveNow: text => ipcRenderer.sendSync('favorites:save-now', text),
+    exportPgn: (pgn, name) => ipcRenderer.invoke('favorites:export', pgn, name)
+  },
   appearance: theme => ipcRenderer.send('study:appearance', theme),
   importGames: username => ipcRenderer.invoke('study:import', username),
   analyze: (pgn, color) => ipcRenderer.invoke('study:analyze', pgn, color),

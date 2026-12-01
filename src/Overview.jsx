@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { ArrowDownToLine, Check, ChevronRight, Crosshair, Flame, History, Play, Search, Target, Trophy, X } from 'lucide-react'
+import { ArrowDownToLine, Check, ChevronRight, Crosshair, Download, Flame, History, Play, Search, Star, Target, Trophy, X } from 'lucide-react'
 import { Board } from './Board.jsx'
 import { endgames, lessons, topics, trainingFocus } from './study-data.mjs'
 import { phases, puzzleRecord, themes, today, trackPuzzleRecord } from './puzzle-data.mjs'
@@ -277,24 +277,27 @@ export function ImportDialog({ username, onImport, onClose }) {
   </dialog>
 }
 
-function GameRow({ game, report, onClick }) {
+function GameRow({ game, report, favorite, onClick }) {
   return <button className="game-row" onClick={onClick}>
     <span className={'game-piece ' + game.color}>{game.color === 'w' ? '♘' : '♞'}</span>
     <span className="game-detail"><strong>{versus(game)}</strong>
       <small>{game.opening?.name || t('Unclassified opening')} · {modeName(game.timeClass)}</small></span>
     <span className={'outcome ' + game.outcome.toLowerCase()}>{outcomeName(game.outcome)}</span>
+    {favorite && <Star className="favorite-mark" size={15} fill="currentColor" aria-label={t('Favorite')} />}
     {report && <Check className="reviewed" size={17} aria-label={t('Analyzed')} />}
     <ChevronRight className="row-arrow" size={16} />
   </button>
 }
 
-export function Games({ games, reports, username, query = '', onClearQuery, onGame, onImport, onSample, job, progress, onBatch, onStop }) {
+export function Games({ games, reports, username, favorites = [], query = '', onClearQuery, onGame, onImport, onSample, onExport, job, progress, onBatch, onStop }) {
   const [filter, setFilter] = useState('all')
   const pending = games.filter(game => !reports[game.id] && game.timeClass !== 'sample')
   const search = query.trim().toLocaleLowerCase()
   const matches = game => !search || [versus(game), game.opponent, game.opening?.name, game.opening?.eco, modeName(game.timeClass), outcomeName(game.outcome)]
     .some(text => text?.toLocaleLowerCase().includes(search))
-  const filtered = games.filter(game => (filter === 'all' || (filter === 'reviewed' ? reports[game.id] : !reports[game.id])) && matches(game))
+  const starred = new Set(favorites.map(game => game.id))
+  const source = filter === 'favorites' ? favorites : games
+  const filtered = source.filter(game => (filter === 'all' || filter === 'favorites' || (filter === 'reviewed' ? reports[game.id] : !reports[game.id])) && matches(game))
   return <>
     <PageTitle title={t('Your games')} subtitle={username ? t('Finished games imported for {name}', { name: username }) : t('Analyze finished games and find positions to practice.')}>
       <div className="actions">
@@ -307,14 +310,15 @@ export function Games({ games, reports, username, query = '', onClearQuery, onGa
     {!!job?.batch && <div className="panel batch-panel" role="status"><div><strong>{t('Analyzing game {index} of {total}', { index: job.index + 1, total: job.total })}</strong>
       <small>{t(progress?.stage || 'Starting Stockfish')}{progress && ' · ' + progress.done + '/' + progress.total}</small></div>
       <button className="button secondary" onClick={onStop}>{t('Stop after this game')}</button></div>}
-    {games.length ? <section className="panel section-panel">
+    {games.length || favorites.length ? <section className="panel section-panel">
       <div className="games-toolbar">
         <Segmented value={filter} onChange={setFilter} label={t('Filter games')}
-          options={[['all', t('All games')], ['pending', t('To analyze')], ['reviewed', t('Analyzed')]]} />
+          options={[['all', t('All games')], ['pending', t('To analyze')], ['reviewed', t('Analyzed')], ['favorites', t('Favorites') + (favorites.length ? ' ' + favorites.length : '')]]} />
+        {filter === 'favorites' && favorites.length > 0 && <button className="button ghost" onClick={() => onExport(favorites)}><Download size={16} /> {t('Save all as PGN')}</button>}
         {search && <button className="search-chip" onClick={onClearQuery}><Search size={13} /> {query} <X size={13} aria-label={t('Clear search')} /></button>}
       </div>
-      {filtered.length ? filtered.map(game => <GameRow key={game.id} game={game} report={reports[game.id]} onClick={() => onGame(game)} />)
-        : <p className="no-results">{t('No games match this filter.')}</p>}
+      {filtered.length ? filtered.map(game => <GameRow key={game.id} game={game} report={reports[game.id] || game.report} favorite={starred.has(game.id)} onClick={() => onGame(game)} />)
+        : <p className="no-results">{t(filter === 'favorites' && !favorites.length ? 'No favorites yet. Open a game and choose Add to favorites to keep it here for good.' : 'No games match this filter.')}</p>}
     </section> : <Empty icon={History} title={t('No games here yet')} text={t('Fetch your recent games with your Chess.com username.')}
       action={t('Import games')} onAction={onImport}><button className="button ghost" onClick={onSample}><Play size={15} /> {t('Try a sample')}</button></Empty>}
   </>

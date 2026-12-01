@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeTheme, net, screen, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, screen, session } from 'electron'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { release } from 'node:os'
 import { join } from 'node:path'
@@ -89,6 +89,28 @@ function loadStudyText() {
     } catch {}
   }
   return null
+}
+
+// Favourite games have a file of their own, so nothing that happens to the tracked games touches them.
+const favoritesFile = () => join(app.getPath('userData'), 'favorites.json')
+
+function loadText(path) {
+  for (const file of [path, path + '.bak']) {
+    try {
+      const text = readFileSync(file, 'utf8')
+      JSON.parse(text)
+      return text
+    } catch {}
+  }
+  return null
+}
+
+function writeJson(file, text) {
+  if (typeof text !== 'string' || text.length > 50_000_000) throw new Error('Invalid study data.')
+  JSON.parse(text)
+  writeFileSync(file + '.tmp', text)
+  if (existsSync(file)) renameSync(file, file + '.bak')
+  renameSync(file + '.tmp', file)
 }
 
 function saveStudyText(text) {
@@ -248,6 +270,33 @@ app.whenReady().then(() => {
       if (event.sender === window?.webContents) saveStudyText(text)
       event.returnValue = true
     } catch { event.returnValue = false }
+  })
+  ipcMain.on('favorites:load', event => {
+    event.returnValue = event.sender === window?.webContents ? loadText(favoritesFile()) : null
+  })
+  ipcMain.handle('favorites:save', (event, text) => {
+    if (event.sender !== window?.webContents) throw new Error('Unexpected sender.')
+    writeJson(favoritesFile(), text)
+    return true
+  })
+  ipcMain.on('favorites:save-now', (event, text) => {
+    try {
+      if (event.sender === window?.webContents) writeJson(favoritesFile(), text)
+      event.returnValue = true
+    } catch { event.returnValue = false }
+  })
+  // Saves PGN text the user chose to export, to a file they pick in the system dialog.
+  ipcMain.handle('favorites:export', async (event, pgn, name) => {
+    if (event.sender !== window?.webContents) throw new Error('Unexpected sender.')
+    if (typeof pgn !== 'string' || !pgn.trim() || pgn.length > 50_000_000) throw new Error('Nothing to export.')
+    const fileName = (typeof name === 'string' ? name : 'Mkhedari favorites').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim() || 'Mkhedari favorites'
+    const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      defaultPath: join(app.getPath('documents'), fileName + '.pgn'),
+      filters: [{ name: 'PGN', extensions: ['pgn'] }]
+    })
+    if (canceled || !filePath) return null
+    writeFileSync(filePath, pgn, 'utf8')
+    return filePath
   })
   ipcMain.handle('study:profile', async (event, username) => {
     if (event.sender !== window?.webContents) throw new Error('Unexpected sender.')

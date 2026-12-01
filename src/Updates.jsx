@@ -48,7 +48,8 @@ export function UpdatesButton({ updates, busy, saveBeforeRestart }) {
     unavailable: translateText(state?.reason),
     checking: t('Checking for updates…'),
     current: t('You’re on the latest version.'),
-    available: t('Version {version} is available.', { version: updateVersion }),
+    available: state?.manual ? t('Version {version} is available. This portable copy can’t update itself: download the new version from GitHub, or install Mkhedari to get updates inside the app.', { version: updateVersion })
+      : t('Version {version} is available.', { version: updateVersion }),
     downloading: t('Downloading version {version}…', { version: updateVersion }),
     ready: t('Version {version} is ready to install.', { version: updateVersion }),
     installing: t('Installing and restarting…')
@@ -70,7 +71,7 @@ export function UpdatesButton({ updates, busy, saveBeforeRestart }) {
       {phase === 'ready' && busy && <p>{t('Wait for the current import or analysis to finish before restarting.')}</p>}
       <div className="actions">
         {canCheck && <button className="button secondary" type="button" onClick={() => run('check')}><RefreshCw size={16} /> {t('Check again')}</button>}
-        {phase === 'available' && <button className="button primary" type="button" onClick={() => run('download')}><ArrowDownToLine size={16} /> {t('Download update')}</button>}
+        {phase === 'available' && <button className="button primary" type="button" onClick={() => run('download')}><ArrowDownToLine size={16} /> {t(state?.manual ? 'Open download page' : 'Download update')}</button>}
         {phase === 'ready' && <button className="button primary" type="button" disabled={busy} onClick={() => run('install')}><RefreshCw size={16} /> {t('Restart and update')}</button>}
       </div>
     </dialog>}

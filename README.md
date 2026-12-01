@@ -31,7 +31,7 @@ Keyboard shortcuts: **Ctrl+1** to **Ctrl+7** switch sections, **Ctrl+K** searche
 
 ## Update the Windows app
 
-Install version 0.1.1 or later once using the Windows installer. For future releases, choose **Check for updates** in the sidebar, then **Download update** and **Restart and update**. Your saved study progress carries over. Portable and source builds use manual updates.
+Install version 0.1.1 or later once using the Windows installer. For future releases, choose **Check for updates** in the sidebar, then **Download update** and **Restart and update**. Your saved study progress carries over. The portable copy can't replace itself: **Check for updates** tells you when a newer version is out and opens its download page. Source builds update with git.
 
 To ship an update, increase the version in `package.json` and run `corepack pnpm dist`. Create a stable release with the matching `v<version>` tag in [Mkhedari on GitHub](https://github.com/giorgigorokhovi17/Mkhedari). Attach `latest.yml`, `Mkhedari-Setup-<version>.exe`, and its `.blockmap` from the same build. Publish the release after all files are attached. You can also attach the portable `.exe` as a separate download.
 
@@ -69,7 +69,7 @@ An import finds up to 25 recent standard games across the six newest available a
 
 **Stats** shows the tracked Chess.com profile, current and best game ratings, game results, the puzzle rating range, and Puzzle Rush scores where available. It also shows your Mkhedari puzzle rating and study progress. Chess.com’s public stats usually report the puzzle rating range instead of the current puzzle rating.
 
-The engine scans every position with a limited node budget, then checks your moves that it rates below best, and any sacrifices, again much deeper. It returns up to five confirmed turning points. A move is brilliant when it is the engine’s choice, gives up material that cannot be safely taken, and you are not already lost, as on Chess.com. Its themes are based on the engine lines and board state. Opening lessons cover one line per opening.
+**Analysis depth** in Settings sets how far Stockfish searches: Fast (about 10 seconds a game), Normal (about 25 seconds) or Deep (about a minute). The engine scans every position with a node budget, then checks your moves that it rates below best, and any sacrifices, again much deeper. It returns up to five confirmed turning points. A move is brilliant when it is the engine’s choice, gives up material that cannot be safely taken, and you are not already lost, as on Chess.com. Its themes are based on the engine lines and board state. Opening lessons cover one line per opening.
 
 The coach starts puzzle placement near the applicable game rating plus 250 points, bounded to 600–2,600. A current Chess.com tactics rating, when available, adjusts that estimate by up to 75 points. The first ten distinct puzzles use a faster update rate. Chess.com and Mkhedari puzzle ratings remain separate.
 

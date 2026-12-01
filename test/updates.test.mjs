@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
-import { createUpdates } from '../desktop/updates.mjs'
+import { createUpdates, isNewer } from '../desktop/updates.mjs'
 
 test('downloads once and waits for an explicit restart after analysis', async () => {
   const updater = new EventEmitter()
@@ -62,4 +62,26 @@ test('allows retrying an interrupted download', async () => {
   updater.downloadUpdate = async () => []
   await updates.download()
   assert.deepEqual(updates.getState(), { version: '0.1.1', phase: 'ready', updateVersion: '0.1.2' })
+})
+
+test('the portable copy finds a newer release and opens its download page', async () => {
+  const opened = []
+  const manual = { latest: async () => '0.4.0', open: () => { opened.push(true) } }
+  const updates = createUpdates({ version: '0.3.0', manual, onChange() {} })
+  assert.equal(updates.getState().phase, 'idle')
+  await updates.check()
+  assert.deepEqual(updates.getState(), { version: '0.3.0', phase: 'available', manual: true, updateVersion: '0.4.0' })
+  await updates.download()
+  assert.equal(opened.length, 1)
+  assert.equal(updates.getState().phase, 'available')
+
+  const current = createUpdates({ version: '0.4.0', manual, onChange() {} })
+  await current.check()
+  assert.equal(current.getState().phase, 'current')
+})
+
+test('compares versions by number', () => {
+  assert.equal(isNewer('0.10.0', '0.9.9'), true)
+  assert.equal(isNewer('0.4.0', '0.4.0'), false)
+  assert.equal(isNewer('0.3.9', '0.4.0'), false)
 })

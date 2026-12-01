@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('study', {
   },
   appearance: theme => ipcRenderer.send('study:appearance', theme),
   importGames: username => ipcRenderer.invoke('study:import', username),
-  analyze: (pgn, color) => ipcRenderer.invoke('study:analyze', pgn, color),
+  analyze: (pgn, color, depth) => ipcRenderer.invoke('study:analyze', pgn, color, depth),
   profile: username => ipcRenderer.invoke('study:profile', username),
   checkMove: (fen, uci, pgn) => ipcRenderer.invoke('study:check-move', fen, uci, pgn),
   updates: {

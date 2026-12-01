@@ -5,8 +5,13 @@ import { reviewMoves, sacrificedPiece, winPercent } from './review.mjs'
 const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
 const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' }
 
-const scanNodes = 30000
-const deepNodes = 500000
+// Search budgets per analysis depth, in positions Stockfish examines:
+// scan: every position; recheck: your doubtful moves and sacrifices; turning: candidate turning points.
+export const depthBudgets = {
+  fast: { scan: 12000, recheck: 150000, turning: 50000, played: 20000 },
+  normal: { scan: 30000, recheck: 500000, turning: 90000, played: 30000 },
+  deep: { scan: 120000, recheck: 1500000, turning: 300000, played: 120000 }
+}
 
 function centipawns(score) {
   if (score.type === 'mate') return (score.value > 0 ? 1 : -1) * (10000 - Math.min(999, Math.abs(score.value)))
@@ -80,7 +85,8 @@ function describe(move, phase, best, played) {
   return { theme, takeaway, explanation, alternative, consequence, bestMove: alternative[0] }
 }
 
-export async function analyzeGame(pgn, color, onProgress = () => {}) {
+export async function analyzeGame(pgn, color, onProgress = () => {}, depth = 'normal') {
+  const budget = depthBudgets[depth] || depthBudgets.normal
   if (!['w', 'b'].includes(color) || typeof pgn !== 'string' || pgn.length > 180000) {
     throw new Error('This game could not be analyzed.')
   }
@@ -106,7 +112,7 @@ export async function analyzeGame(pgn, color, onProgress = () => {}) {
       let score
       if (position.isCheckmate()) score = { type: 'mate', value: -1, pv: [] }
       else if (position.isDraw()) score = { type: 'cp', value: 0, pv: [] }
-      else [score] = await engine.search(context(ply), { nodes: scanNodes })
+      else [score] = await engine.search(context(ply), { nodes: budget.scan })
       if (!score) throw new Error('Stockfish did not return an evaluation.')
       raws.push(score)
       scores.push(fromColor(score, position.turn()))
@@ -127,7 +133,7 @@ export async function analyzeGame(pgn, color, onProgress = () => {}) {
       onProgress({ done: index, total: recheck.length, stage: 'Checking key moves' })
       for (const at of [ply, ply + 1]) {
         if (deep.has(at)) continue
-        const [score] = await engine.search(context(at), { nodes: deepNodes })
+        const [score] = await engine.search(context(at), { nodes: budget.recheck })
         if (!score) continue
         raws[at] = score
         scores[at] = fromColor(score, turnAt(at))
@@ -143,9 +149,9 @@ export async function analyzeGame(pgn, color, onProgress = () => {}) {
     const moments = []
     for (const [index, { move, ply }] of candidates.entries()) {
       onProgress({ done: index, total: candidates.length, stage: 'Checking turning points' })
-      const [best, ...others] = await engine.search(context(ply), { count: 3, nodes: 90000 })
+      const [best, ...others] = await engine.search(context(ply), { count: 3, nodes: budget.turning })
       if (!best || best.pv[0] === move.lan) continue
-      const played = await engine.search(context(ply), { nodes: 30000, restrict: move.lan })
+      const played = await engine.search(context(ply), { nodes: budget.played, restrict: move.lan })
       const actual = played[0]
       if (!actual) continue
       const impact = loss(best, actual)
@@ -185,6 +191,7 @@ export async function analyzeGame(pgn, color, onProgress = () => {}) {
     }
     return {
       version: 3,
+      depth: depthBudgets[depth] ? depth : 'normal',
       moves: review,
       accuracy,
       drills,

@@ -4,7 +4,7 @@ import { Board } from './Board.jsx'
 import { PageTitle, Segmented } from './Overview.jsx'
 import { playSound } from './preferences.jsx'
 import { puzzleTracks } from './puzzle-data.mjs'
-import { accentColor, accents, boardThemes, defaults, levels, modes, palettes, pieceSets, timeControls } from './settings.mjs'
+import { accentColor, accents, analysisDepths, boardThemes, defaults, levels, modes, palettes, pieceSets, timeControls } from './settings.mjs'
 import { languages, t } from './i18n.mjs'
 
 const previewFen = 'r3k3/2p5/8/1B6/8/8/8/4K3 b q - 1 2'
@@ -46,6 +46,11 @@ function Slider({ value, min, max, unit, onChange, label }) {
 }
 
 const options = map => Object.entries(map).map(([id, text]) => [id, t(text)])
+const analysisHints = {
+  fast: 'About 10 seconds a game. Good for a quick look at many games.',
+  normal: 'About 25 seconds a game. Catches most mistakes and brilliant moves.',
+  deep: 'About a minute a game. Searches much further and agrees most often with Chess.com.'
+}
 
 // The mock-up in each theme card uses that theme's own colours in the current mode.
 function themeColors(palette, mode, pureBlack) {
@@ -136,6 +141,8 @@ export function Settings({ settings, mode, onChange }) {
         </>}
         <Row label="Advance after a solved puzzle"><Switch label="Advance after a solved puzzle" checked={training.autoAdvance} onChange={autoAdvance => set('training', { autoAdvance })} /></Row>
         <Row label="Allow hints"><Switch label="Allow hints" checked={training.hints} onChange={hints => set('training', { hints })} /></Row>
+        <Row label="Analysis depth" hint={analysisHints[training.analysisDepth]}>
+          <Segmented value={training.analysisDepth} onChange={analysisDepth => set('training', { analysisDepth })} label={t('Analysis depth')} options={options(analysisDepths)} /></Row>
         <Row label="Coach level" hint="Automatic follows your Chess.com rating.">
           <Select label="Coach level" value={training.level} options={levels} onChange={level => set('training', { level })} /></Row>
         <Row label="Main time control" hint="Automatic uses the time control you play most.">

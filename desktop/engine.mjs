@@ -27,7 +27,7 @@ export class Engine {
     this.pending?.finish(error)
   }
 
-  request(command, consume) {
+  request(command, consume, limit = 15000) {
     if (this.failure) throw this.failure
     if (this.pending) throw new Error('Stockfish is already searching.')
     return new Promise((resolve, reject) => {
@@ -37,7 +37,7 @@ export class Engine {
         if (error) reject(error)
         else resolve(value)
       }
-      const timeout = setTimeout(() => finish(new Error('Stockfish took too long to respond.')), 15000)
+      const timeout = setTimeout(() => finish(new Error('Stockfish took too long to respond.')), limit)
       this.pending = {
         finish,
         onLine(line) {
@@ -70,7 +70,7 @@ export class Engine {
       const rank = Number(message.match(/\bmultipv (\d+)/)?.[1] || 1)
       lines.set(rank, { type: score[1], value: Number(score[2]), pv: variation[1].trim().split(' ') })
       return undefined
-    })
+    }, Math.max(15000, nodes / 25))
     return [...lines.entries()].sort(([first], [second]) => first - second).map(([, line]) => line)
   }
 

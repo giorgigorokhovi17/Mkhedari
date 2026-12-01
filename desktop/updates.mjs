@@ -1,8 +1,19 @@
-export function createUpdates({ version, updater, unavailable, isBusy, onChange }) {
-  let state = updater ? { version, phase: 'idle' } : { version, phase: 'unavailable', reason: unavailable }
+// True when `next` (like "0.4.0") is a later version than `current`.
+export function isNewer(next, current) {
+  const parts = text => String(text).split(/[.+-]/).slice(0, 3).map(part => Number.parseInt(part, 10) || 0)
+  const [a, b] = [parts(next), parts(current)]
+  for (let index = 0; index < 3; index++) if (a[index] !== b[index]) return a[index] > b[index]
+  return false
+}
+
+// `updater` installs updates itself (the installed app). `manual` only finds the latest version and
+// opens its download page, for the portable copy, which cannot replace its own file.
+export function createUpdates({ version, updater, manual, unavailable, isBusy, onChange }) {
+  const base = manual && !updater ? { manual: true } : {}
+  let state = updater || manual ? { version, phase: 'idle', ...base } : { version, phase: 'unavailable', reason: unavailable }
 
   function setPhase(phase, details = {}) {
-    state = { version, phase, ...details }
+    state = { version, phase, ...base, ...details }
     onChange(state)
   }
 
@@ -31,6 +42,16 @@ export function createUpdates({ version, updater, unavailable, isBusy, onChange 
     async check() {
       if (!['idle', 'current', 'failed'].includes(state.phase)) return
       setPhase('checking')
+      if (!updater) {
+        try {
+          const latest = await manual.latest()
+          if (isNewer(latest, version)) setPhase('available', { updateVersion: latest })
+          else setPhase('current')
+        } catch {
+          setPhase('failed', { error: 'Could not check for updates. Try again in a moment.' })
+        }
+        return
+      }
       try {
         const result = await updater.checkForUpdates()
         if (result?.isUpdateAvailable) setPhase('available', { updateVersion: result.updateInfo.version })
@@ -43,6 +64,10 @@ export function createUpdates({ version, updater, unavailable, isBusy, onChange 
     async download() {
       if (state.phase !== 'available') return
       const { updateVersion } = state
+      if (!updater) {
+        await manual.open()
+        return
+      }
       setPhase('downloading', { updateVersion })
       try {
         await updater.downloadUpdate()

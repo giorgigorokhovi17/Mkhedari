@@ -325,7 +325,7 @@ function App() {
         setJob({ id: game.id, index, total: games.length, batch })
         setProgress(null)
         try {
-          const report = await window.study.analyze(game.pgn, game.color)
+          const report = await window.study.analyze(game.pgn, game.color, study.settings.training.analysisDepth)
           completed += 1
           setStudy(previous => previous.games.some(item => item.id === game.id) ? {
             ...previous, reports: { ...previous.reports, [game.id]: report }

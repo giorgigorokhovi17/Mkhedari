@@ -62,3 +62,9 @@ test('the theme accent follows the palette and gets darker in light mode', () =>
   }
   assert.deepEqual(accentColor({ palette: 'ocean', accent: 'white' }, 'dark'), { h: 0, c: 0, l: 0.94 })
 })
+
+test('analysis depth defaults to normal and rejects unknown values', () => {
+  assert.equal(defaults.training.analysisDepth, 'normal')
+  assert.equal(readSettings({ training: { analysisDepth: 'deep' } }).training.analysisDepth, 'deep')
+  assert.equal(readSettings({ training: { analysisDepth: 'extreme' } }).training.analysisDepth, 'normal')
+})

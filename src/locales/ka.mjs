@@ -532,6 +532,13 @@ const strings = {
   'Show only icons in the sidebar.': 'გვერდით პანელზე მხოლოდ ხატულები ჩანს.', 'Fewer animations. Windows’ own setting is always respected.': 'ნაკლები ანიმაცია. Windows-ის პარამეტრი ყოველთვის გათვალისწინებულია.',
   's': 'წმ', 'Ember': 'ნაკვერცხალი', 'Ocean': 'ოკეანე', 'Aurora': 'ავრორა', 'Amethyst': 'ამეთვისტო', 'Rosé': 'ვარდისფერი', 'Nord': 'ნორდი', 'Sand': 'ქვიშა', 'Mono': 'მონო',
   'Coral': 'მარჯანი', 'Orange': 'ნარინჯისფერი', 'Lime': 'ლაიმი', 'Green': 'მწვანე', 'Cyan': 'ცისფერი', 'Violet': 'იისფერი', 'Red': 'წითელი', 'Pure white': 'სუფთა თეთრი',
+  'Open download page': 'ჩამოტვირთვის გვერდის გახსნა',
+  'Version {version} is available. This portable copy can’t update itself: download the new version from GitHub, or install Mkhedari to get updates inside the app.': 'ხელმისაწვდომია ვერსია {version}. პორტატული ვერსია თავად ვერ განახლდება: ჩამოტვირთე ახალი ვერსია GitHub-იდან ან დააყენე მხედარი, რომ განახლებები აპშივე მიიღო.',
+  'Analysis depth': 'ანალიზის სიღრმე',
+  'Deep': 'ღრმა',
+  'About 10 seconds a game. Good for a quick look at many games.': 'დაახლოებით 10 წამი ერთ პარტიაზე. კარგია ბევრი პარტიის სწრაფად გადასახედად.',
+  'About 25 seconds a game. Catches most mistakes and brilliant moves.': 'დაახლოებით 25 წამი ერთ პარტიაზე. პოულობს შეცდომებისა და ბრწყინვალე სვლების უმეტესობას.',
+  'About a minute a game. Searches much further and agrees most often with Chess.com.': 'დაახლოებით ერთი წუთი ერთ პარტიაზე. ბევრად ღრმად ეძებს და ყველაზე ხშირად ემთხვევა Chess.com-ს.',
   // Move explanations
   'Attacks the {target} on {square} with a cheaper piece, so it has to move.': 'უფრო იაფი ფიგურით უტევს {square}-ზე მდგომ {target|dat}, ამიტომ მან უნდა დაიხიოს.',
   'Takes the {squares} square away from the opponent’s pieces.': 'მოწინააღმდეგის ფიგურებს {squares} უჯრას ართმევს.',

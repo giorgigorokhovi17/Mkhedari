@@ -536,6 +536,13 @@ const strings = {
   'Show only icons in the sidebar.': 'Только значки в боковой панели.', 'Fewer animations. Windows’ own setting is always respected.': 'Меньше анимаций. Настройка Windows учитывается всегда.',
   's': 'с', 'Ember': 'Уголь', 'Ocean': 'Океан', 'Aurora': 'Аврора', 'Amethyst': 'Аметист', 'Rosé': 'Розе', 'Nord': 'Норд', 'Sand': 'Песок', 'Mono': 'Моно',
   'Coral': 'Коралловый', 'Orange': 'Оранжевый', 'Lime': 'Лайм', 'Green': 'Зелёный', 'Cyan': 'Голубой', 'Violet': 'Фиолетовый', 'Red': 'Красный', 'Pure white': 'Белый',
+  'Open download page': 'Открыть страницу загрузки',
+  'Version {version} is available. This portable copy can’t update itself: download the new version from GitHub, or install Mkhedari to get updates inside the app.': 'Доступна версия {version}. Портативная копия не может обновиться сама: скачайте новую версию с GitHub или установите Мхедари, чтобы получать обновления в приложении.',
+  'Analysis depth': 'Глубина анализа',
+  'Deep': 'Глубокий',
+  'About 10 seconds a game. Good for a quick look at many games.': 'Около 10 секунд на партию. Удобно, чтобы быстро просмотреть много партий.',
+  'About 25 seconds a game. Catches most mistakes and brilliant moves.': 'Около 25 секунд на партию. Находит большинство ошибок и блестящих ходов.',
+  'About a minute a game. Searches much further and agrees most often with Chess.com.': 'Около минуты на партию. Считает гораздо глубже и чаще всего совпадает с Chess.com.',
   // Move explanations
   'Attacks the {target} on {square} with a cheaper piece, so it has to move.': 'Атакует {target|acc} на {square} более дешёвой фигурой, и ей придётся уйти.',
   'Takes the {squares} square away from the opponent’s pieces.': 'Отнимает поле {squares} у фигур соперника.',

@@ -39,6 +39,8 @@ export const accentColor = (settings, mode) => {
   return { h: accent.h, c: accent.c, l: mode === 'light' ? light : dark }
 }
 export const levels = { auto: 'Automatic', starter: 'Starter', beginner: 'Beginner', improver: 'Improver', club: 'Club', advanced: 'Advanced', expert: 'Expert' }
+// How far Stockfish searches when analyzing a game.
+export const analysisDepths = { fast: 'Fast', normal: 'Normal', deep: 'Deep' }
 export const timeControls = { auto: 'Automatic', rapid: 'Rapid', blitz: 'Blitz', bullet: 'Bullet', daily: 'Daily' }
 
 export const defaults = {
@@ -46,7 +48,7 @@ export const defaults = {
   pieces: { set: 'cburnett' },
   interface: { language: defaultLanguage, mode: 'dark', palette: 'nord', pureBlack: false, accent: 'theme', scale: 100, compact: false, reduceMotion: false, sounds: false, volume: 55 },
   training: { dailyGoal: null, timer: true, blitzSeconds: puzzleTracks.blitz.clock.seconds, bulletSeconds: puzzleTracks.bullet.clock.seconds,
-    autoAdvance: false, hints: true, level: 'auto', timeControl: 'auto' }
+    autoAdvance: false, hints: true, level: 'auto', timeControl: 'auto', analysisDepth: 'normal' }
 }
 
 const oneOf = (...options) => value => options.includes(value)
@@ -60,7 +62,7 @@ const validators = {
   interface: { language: keyOf(languages), mode: keyOf(modes), palette: keyOf(palettes), pureBlack: boolean, accent: keyOf(accents), scale: integer(90, 125), compact: boolean,
     reduceMotion: boolean, sounds: boolean, volume: integer(0, 100) },
   training: { dailyGoal: integer(5, 50), timer: boolean, blitzSeconds: integer(...puzzleTracks.blitz.clock.range), bulletSeconds: integer(...puzzleTracks.bullet.clock.range),
-    autoAdvance: boolean, hints: boolean, level: keyOf(levels), timeControl: keyOf(timeControls) }
+    autoAdvance: boolean, hints: boolean, level: keyOf(levels), timeControl: keyOf(timeControls), analysisDepth: keyOf(analysisDepths) }
 }
 
 // Before themes, `interface.theme` held the mode and there were four accents.

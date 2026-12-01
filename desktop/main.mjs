@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, screen, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, screen, session, shell } from 'electron'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { release } from 'node:os'
 import { join } from 'node:path'
@@ -79,6 +79,7 @@ async function fetchAvatar(url) {
 
 // Study progress (tracked account, games, reviews) lives in a JSON file in the profile folder.
 const studyFile = () => join(app.getPath('userData'), 'study.json')
+const releasesUrl = 'https://github.com/giorgigorokhovi17/Mkhedari/releases'
 
 function loadStudyText() {
   for (const file of [studyFile(), studyFile() + '.bak']) {
@@ -200,13 +201,26 @@ app.whenReady().then(() => {
   })
   fairPlay = new FairPlay(join(app.getPath('userData'), 'verified-games.json'), fetchChessJson, [sample.pgn])
   let unavailable
-  if (!isWindows || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) {
+  let manual = null
+  if (isWindows && app.isPackaged && process.env.PORTABLE_EXECUTABLE_FILE) {
+    // The portable copy can't replace itself: it checks GitHub and opens the download page instead.
+    manual = {
+      async latest() {
+        const response = await net.fetch(releasesUrl + '/latest/download/latest.yml', { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(12000) })
+        if (!response.ok) throw new Error('Update check failed.')
+        const version = (await response.text()).match(/^version:\s*([\d.]+)/m)?.[1]
+        if (!version) throw new Error('Update check failed.')
+        return version
+      },
+      open: () => shell.openExternal(releasesUrl + '/latest')
+    }
+  } else if (!isWindows || !app.isPackaged) {
     unavailable = 'In-app updates are available in the installed Windows app.'
   } else if (!existsSync(join(process.resourcesPath, 'app-update.yml'))) {
     unavailable = 'This build has no update server.'
   }
   const updates = createUpdates({
-    version: app.getVersion(), updater: unavailable ? null : electronUpdater.autoUpdater, unavailable,
+    version: app.getVersion(), updater: unavailable || manual ? null : electronUpdater.autoUpdater, manual, unavailable,
     isBusy: () => importing || analyzing,
     onChange: state => {
       if (window && !window.isDestroyed()) window.webContents.send('updates:state', state)
@@ -234,7 +248,7 @@ app.whenReady().then(() => {
       setTaskbarProgress(-1)
     }
   })
-  ipcMain.handle('study:analyze', async (event, pgn, color) => {
+  ipcMain.handle('study:analyze', async (event, pgn, color, depth) => {
     if (event.sender !== window?.webContents) throw new Error('Unexpected sender.')
     if (analyzing) throw new Error('An analysis is in progress.')
     analyzing = true
@@ -248,7 +262,7 @@ app.whenReady().then(() => {
         const share = progress.total ? progress.done / progress.total : 0
         setTaskbarProgress(scan ? share * 0.8 : 0.8 + share * 0.2)
         if (!event.sender.isDestroyed()) event.sender.send('study:progress', progress)
-      })
+      }, ['fast', 'normal', 'deep'].includes(depth) ? depth : 'normal')
     } catch (error) {
       setTaskbarProgress(1, 'error')
       throw error

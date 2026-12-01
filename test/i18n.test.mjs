@@ -6,7 +6,7 @@ import ru from '../src/locales/ru.mjs'
 import { defaultLanguage, setLanguage, t, tn, translateText } from '../src/i18n.mjs'
 import { defaults, readSettings } from '../src/settings.mjs'
 
-const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort()
+const placeholders = text => [...new Set([...text.matchAll(/\{(\w+)(?:\|\w+)?\}/g)].map(match => match[1]))].sort()
 
 test('Georgian is the default language and unknown languages fall back to it', () => {
   assert.equal(defaultLanguage, 'ka')

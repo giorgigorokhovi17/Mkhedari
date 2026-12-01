@@ -6,6 +6,7 @@ export const languages = { ka: 'ქართული', en: 'English', ru: 'Ру
 export const defaultLanguage = 'ka'
 const dictionaries = { ka: ka.strings, ru: ru.strings }
 const dynamic = { ka: ka.dynamic, ru: ru.dynamic }
+const pieceNames = { en: { nom: { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } }, ka: ka.pieces, ru: ru.pieces }
 const locales = { ka: 'ka-GE', en: 'en-US', ru: 'ru-RU' }
 let current = defaultLanguage
 
@@ -17,7 +18,16 @@ export function setLanguage(language) {
 export const language = () => current
 export const locale = () => locales[current]
 
-const fill = (text, vars) => vars ? text.replace(/\{(\w+)\}/g, (match, key) => vars[key] ?? match) : text
+// `{name}` inserts a value; `{name|case}` declines a piece name ({ piece: 'n' }) in languages that need it.
+export function pieceName(type, form = 'nom') {
+  const names = pieceNames[current] || pieceNames.en
+  return (names[form] || names.nom)[type] || pieceNames.en.nom[type]
+}
+const fill = (text, vars) => vars ? text.replace(/\{(\w+)(?:\|(\w+))?\}/g, (match, key, form) => {
+  const value = vars[key]
+  if (value && typeof value === 'object' && value.piece) return pieceName(value.piece, form)
+  return value ?? match
+}) : text
 
 const pluralForm = (entry, count) => entry[new Intl.PluralRules(locales[current]).select(count)] ?? entry.many ?? entry.other
 

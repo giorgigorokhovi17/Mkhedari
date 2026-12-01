@@ -9,6 +9,23 @@ import { phases, pickPuzzle, puzzleRecord, puzzleTiming, puzzleTracks, themeGrou
 import { playSound, usePreferences } from './preferences.jsx'
 import { dailyPuzzleGoal } from './settings.mjs'
 import { formatNumber, t, tn } from './i18n.mjs'
+import { Explanation, moveSection } from './Explanation.jsx'
+import { explainMove, headline } from './explain.mjs'
+
+// The whole solution, move by move: each of your moves with its ideas, then the opponent's reply.
+function solutionSections(fen, solution) {
+  const chess = new Chess(fen)
+  const sections = []
+  solution.forEach((uci, index) => {
+    const before = chess.fen()
+    const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+    if (index === 0) return
+    if (index % 2 === 1) sections.push({ title: '{move}', vars: { move: move.san }, points: explainMove(before, uci, { sound: true }).slice(0, 4) })
+    else sections.at(-1)?.points.push({ text: 'The opponent replies {move}.', vars: { move: move.san }, tone: 'info' },
+      ...headline(before, uci, 1).map(item => ({ ...item, sub: true })))
+  })
+  return sections
+}
 
 const phaseIcons = { opening: Zap, middlegame: Swords, endgame: Crown }
 
@@ -102,6 +119,7 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack, onFinis
   const [hint, setHint] = useState(0)
   const [result, setResult] = useState(null)
   const [remaining, setRemaining] = useState(null)
+  const [notes, setNotes] = useState([])
   const timers = useRef([])
   const began = useRef(null)
   const recorded = useRef(false)
@@ -125,6 +143,7 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack, onFinis
     setHint(0)
     setResult(null)
     setRemaining(null)
+    setNotes([])
     setState({ fen: puzzle[1], ply: 0, last: [], status: 'intro', mark: null, failed: false })
     later(() => {
       began.current = performance.now()
@@ -184,10 +203,14 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack, onFinis
       const ply = state.ply + 1
       const done = ply >= solution.length || mates
       setHint(0)
+      setNotes([moveSection(state.fen, move.lan, 'Why {move} works', { san: move.san, sound: true })])
       setState({ ...state, fen: move.after, ply, last: [move.from, move.to], status: done ? 'solved' : 'reply', mark: { square: move.to, cls: 'best' } })
       if (done) finish(!state.failed && hint === 0, seconds)
       else later(() => setState(previous => ({ ...advance(previous, ply), status: 'play' })), 420)
     } else {
+      const why = moveSection(state.fen, move.lan, 'Why {move} doesn’t work', { san: move.san })
+      why?.points.push({ text: 'It does not exploit the weakness in this position; look for a more forcing move such as a check, capture or threat.', vars: {}, tone: 'bad' })
+      setNotes([why].filter(Boolean))
       setState({ ...state, fen: move.after, last: [move.from, move.to], status: 'wrong', mark: { square: move.to, cls: 'mistake' }, failed: true, retry: state })
       if (!recorded.current) finish(false, seconds)
       later(() => setState(previous => previous.retry ? { ...previous.retry, failed: true, status: 'play', mark: null } : previous), 700)
@@ -274,6 +297,7 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack, onFinis
             {result.slow ? ' · ' + t('over target') : ''}{result.speed != null ? ' · ' + t('speed score {n}/100', { n: result.speed }) : ''}</p>}
           {expected && hint > 0 && !settings.board.arrows && <p className="hint"><Lightbulb size={16} />
             {hint === 1 ? t('Look at the piece on {square}.', { square: expected.slice(0, 2) }) : t('Try {from} to {to}.', { from: expected.slice(0, 2), to: expected.slice(2, 4) })}</p>}
+          {!done && <Explanation sections={notes} />}
           <div className="actions">
             {done ? <button className="button primary" onClick={nextPuzzle}>
               {t(filter.kind === 'lesson' && lessonSeen.length + 1 === filter.count ? 'Complete lesson' : 'Next puzzle')}</button> : <>
@@ -285,6 +309,10 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack, onFinis
             {done && <button className="button ghost" onClick={() => { retrying.current = true; setPuzzle([...puzzle]) }}><RotateCcw size={15} /> {t('Retry')}</button>}
           </div>
         </section>
+        {done && <section className="panel section-panel explanation-panel">
+          <h2>{t('Solution explained')}</h2>
+          <Explanation sections={solutionSections(puzzle[1], solution)} />
+        </section>}
         <section className="panel section-panel puzzle-info">
           <div className="info-row"><span>{t('Puzzle rating')}</span><strong>{done ? puzzle[3] : t('Hidden until solved')}</strong></div>
           <div className="info-row"><span>{t('Phase')}</span><strong>{t(phases[phase]?.label) || '—'}</strong></div>

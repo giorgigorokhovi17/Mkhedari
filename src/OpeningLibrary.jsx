@@ -4,6 +4,7 @@ import { ArrowLeft, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRigh
 import { Board } from './Board.jsx'
 import { outcomeName, Segmented, versus } from './Overview.jsx'
 import { formatDate, t, tn } from './i18n.mjs'
+import { Explanation, moveSection } from './Explanation.jsx'
 import { continuations, firstMoveOf, openingFamilies, parentLine, parseOpenings, scoreOf, searchOpenings } from './opening-library.mjs'
 
 // The list is about 400 KB, so it loads the first time the library opens.
@@ -152,6 +153,9 @@ export function LibraryLine({ lines, record, games, completed, state, setState, 
             <button className={ply === index + 1 ? 'active' : ''} onClick={() => setPly(index + 1)}>{san}</button>
             {line.moves[index + 1] && <button className={ply === index + 2 ? 'active' : ''} onClick={() => setPly(index + 2)}>{line.moves[index + 1]}</button>}
           </li>)}</ol>
+          {frame.move && <Explanation sections={[moveSection(frames[ply - 1].fen, frame.move.lan, '{move}',
+            { san: (frame.move.color === 'w' ? Math.ceil(ply / 2) + '. ' : Math.ceil(ply / 2) + '… ') + frame.move.san, sound: true })]} />}
+          {!frame.move && <p className="muted">{t('Step through the moves to see what each one does.')}</p>}
           <p className="muted">{t('Play the line from memory. Your opponent’s moves are played for you.')}</p>
           <div className="actions">
             {yours('w') && <button className="button primary" onClick={() => onPractice(line, true)}>{t('Practice as White')}</button>}

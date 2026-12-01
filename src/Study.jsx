@@ -11,6 +11,8 @@ import { playSound, usePreferences } from './preferences.jsx'
 import { firstBlackOpening, lessonPuzzles, starterLessons } from './starter.mjs'
 import { LibraryFamily, LibraryIndex, LibraryLine, lineTitle, useOpeningLines, YourOpenings } from './OpeningLibrary.jsx'
 import { openingRecord } from './opening-library.mjs'
+import { Explanation, moveSection } from './Explanation.jsx'
+import { headline, reviewSections } from './explain.mjs'
 
 function scoreLabel(score, color) {
   if (!score) return '—'
@@ -171,6 +173,7 @@ export function Review({ game, report, progress, busy, favorite, onBack, onAnaly
           </> : line ? <>
             <div className="coach-head"><Play size={18} /><strong>{t(line.title)}</strong></div>
             <p>{t('Step through the line with the arrows, then return to the game.')}</p>
+            {compared?.last && <Explanation sections={[moveSection(compared.last.before, compared.last.lan, '{move}', { san: compared.last.san })]} />}
             <button className="button ghost" onClick={() => setLine(null)}>{t('Return to game')}</button>
           </> : current ? <>
             <div className="coach-who">{current.color === game.color ? t('Your move') : t('{name}’s move', { name: t(game.opponent) })} · {Math.floor(current.ply / 2) + 1}{current.color === 'w' ? '.' : '…'}</div>
@@ -180,6 +183,7 @@ export function Review({ game, report, progress, busy, favorite, onBack, onAnaly
               <span className="coach-score">{scoreLabel(report.scores[cursor], game.color)}</span>
             </div>
             <p>{translateText(current.text)}</p>
+            <Explanation sections={reviewSections(moves[cursor - 1].before, moves[cursor - 1].lan, current, { after: report.scores[cursor] })} />
             <div className="actions">
               {current.best && <button className="button secondary" onClick={() =>
                 setLine({ title: 'Best line', fen: moves[cursor - 1].before, moves: current.bestPv, cursor: 1 })}>
@@ -196,6 +200,11 @@ export function Review({ game, report, progress, busy, favorite, onBack, onAnaly
             <button className="button primary" onClick={() => setCursor(1)}>{t('Start review')}</button>
           </>}
         </section>
+        {!detailed && !line && cursor > 0 && <section className="panel section-panel explanation-panel">
+          <h2>{t('About {move}', { move: moves[cursor - 1].san })}</h2>
+          <Explanation sections={[moveSection(moves[cursor - 1].before, moves[cursor - 1].lan, null)]} />
+          {!report && <p className="muted">{t('Analyze the game to add Stockfish’s verdict and its better moves.')}</p>}
+        </section>}
         {detailed && <section className="panel section-panel summary-panel">
           <div className="summary-head"><span /><strong>{t('You')}</strong><strong>{game.timeClass === 'sample' ? t('Opponent') : game.opponent}</strong></div>
           <div className="summary-accuracy"><span>{t('Accuracy')}</span>
@@ -325,6 +334,7 @@ export function Practice({ drill, game, mode, queue, attempts, onSelect, onRecor
   const [fen, setFen] = useState(drill.fen)
   const [last, setLast] = useState([])
   const [mark, setMark] = useState(null)
+  const [why, setWhy] = useState([])
   const notedFailure = useRef(false)
   const alive = useRef(true)
   useEffect(() => () => { alive.current = false }, [])
@@ -332,6 +342,7 @@ export function Practice({ drill, game, mode, queue, attempts, onSelect, onRecor
   function succeed(move, text) {
     playSound('correct', settings.interface)
     setStatus(text)
+    setWhy([moveSection(drill.fen, move.lan, 'Why {move} works', { san: move.san, sound: true })])
     setFinished(true)
     setLast([move.from, move.to])
     setFen(move.after)
@@ -339,9 +350,12 @@ export function Practice({ drill, game, mode, queue, attempts, onSelect, onRecor
     if (!notedFailure.current) onRecord(true)
   }
 
-  function fail(move) {
+  function fail(move, verdict) {
     playSound('wrong', settings.interface)
     setStatus(t('{move} is not it. Look again — the search favored a different continuation.', { move: move.san }))
+    const reply = verdict?.reply ? new Chess(move.after).move(toMove(verdict.reply)) : null
+    setWhy([moveSection(drill.fen, move.lan, 'Why {move} falls short', { san: move.san }),
+      reply && { title: 'The opponent answers {move}', vars: { move: reply.san }, points: headline(move.after, verdict.reply, 3) }].filter(Boolean))
     setMark({ square: move.to, cls: 'mistake' })
     if (!notedFailure.current) onRecord(false)
     notedFailure.current = true
@@ -367,7 +381,7 @@ export function Practice({ drill, game, mode, queue, attempts, onSelect, onRecor
       const verdict = await window.study.checkMove(drill.fen, move.lan, drill.game.pgn)
       if (!alive.current) return
       if (verdict.good) succeed(move, t('Good find. {move} works as well as Stockfish’s top choice.', { move: move.san }))
-      else fail(move)
+      else fail(move, verdict)
     } catch {
       if (alive.current) fail(move)
     } finally {
@@ -382,6 +396,7 @@ export function Practice({ drill, game, mode, queue, attempts, onSelect, onRecor
     setFen(chess.fen())
     setMark({ square: move.to, cls: 'best' })
     setStatus(t('Stockfish recommends {move}.', { move: move.san }))
+    setWhy([])
     setFinished(true)
     if (!notedFailure.current) onRecord(false)
     notedFailure.current = true
@@ -404,7 +419,10 @@ export function Practice({ drill, game, mode, queue, attempts, onSelect, onRecor
           {status && <p className={finished ? 'feedback success' : checking ? 'feedback checking' : 'feedback'} role="status">
             {checking && <Loader2 size={15} className="spin" />} {status}</p>}
           {hint && !finished && <p className="hint"><Lightbulb size={17} />{t(topics[drill.theme])}</p>}
+          {!finished && <Explanation sections={why} />}
           {finished ? <>
+            <Explanation sections={[...why, moveSection(drill.fen, drill.bestPv[0], 'Stockfish’s move {move}', { san: new Chess(drill.fen).move(toMove(drill.bestPv[0])).san, sound: true }),
+              moveSection(drill.fen, drill.played, 'Your game move {move}')].filter(section => section && !why.some(item => item.vars?.move === section.vars?.move))} />
             <p>{translateText(drill.explanation)} {t(drill.takeaway)}</p>
             <div className="line-static"><small>{t('Stronger line')}</small><strong>{drill.alternative.join(' ')}</strong></div>
             <div className="actions">{queue.length > 1 && <button className="button primary" onClick={onNext}>{t('Next position')}</button>}
@@ -633,6 +651,11 @@ export function GuidedLine({ lesson, backLabel, onBack, onComplete }) {
   const [reveal, setReveal] = useState(false)
   const done = ply >= lesson.moves.length
   const last = frames[ply].move
+  // Explain the latest moves on the board: your move and the reply to it.
+  const recent = ply >= 1 ? (ply >= 2 && frames[ply].move.color !== side && frames[ply - 1].move.color === side ? [ply - 1, ply] : [ply]) : []
+  const label = move => (move.color === 'w' ? move.before.split(' ')[5] + '. ' : move.before.split(' ')[5] + '… ') + move.san
+  const explained = recent.map(index => moveSection(frames[index - 1].fen, frames[index].move.lan,
+    frames[index].move.color === side ? 'Your move {move}' : 'Opponent’s move {move}', { san: label(frames[index].move), sound: true }))
 
   function play(move) {
     if (move.lan !== frames[ply + 1].move.lan) {
@@ -675,6 +698,7 @@ export function GuidedLine({ lesson, backLabel, onBack, onComplete }) {
           {flash && <p className="feedback" role="status">{flash}</p>}
           <p>{t(done ? lesson.summary || 'Try the line again from the start, or pick another opening.' : lesson.notes[ply])}</p>
           {reveal && !done && <p className="hint"><Lightbulb size={17} /> {t('Play {move}.', { move: lesson.moves[ply] })}</p>}
+          <Explanation sections={explained} />
           <div className="actions">
             {!done && settings.training.hints && <button className="button secondary" onClick={() => setReveal(!reveal)}><CircleHelp size={16} />{t(reveal ? 'Hide move' : 'Show move')}</button>}
             <button className="button ghost" onClick={() => { setPly(first); setFlash(''); setReveal(false) }}><RotateCcw size={16} /> {t('Restart')}</button>

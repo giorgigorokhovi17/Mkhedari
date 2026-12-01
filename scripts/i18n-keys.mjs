@@ -44,8 +44,26 @@ const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1)
 const lessonText = lesson => [lesson.name, lesson.description, lesson.summary, lesson.category,
   ...Object.values(lesson.notes || {}), ...(lesson.exercises || []).map(step => step.note)]
 
+// Move explanations are built from templates outside t() calls: every sentence in explain.mjs, and
+// section titles and points written as `title: '…'`, `text: '…'` or moveSection(…, '…') in the screens.
+function explanationKeys() {
+  const keys = new Set()
+  const explain = readFileSync(new URL('explain.mjs', source), 'utf8').replace(/^\s*\/\/.*$/gm, '')
+  for (const [, literal] of explain.matchAll(/'((?:[^'\\]|\\.)*)'/g)) {
+    if (/^[A-Z{]/.test(literal) && / /.test(literal) && /[a-z]/.test(literal.replace(/\{[^}]*\}/g, ''))) keys.add(literal)
+  }
+  for (const file of readdirSync(source).filter(name => /\.jsx$/.test(name))) {
+    const text = readFileSync(new URL(file, source), 'utf8')
+    for (const pattern of [/\b(?:title|text): '([^']+)'/g, /moveSection\([^)]*?'([^']*\{move\}[^']*)'/g]) {
+      for (const [, literal] of text.matchAll(pattern)) if (/[A-Za-z]/.test(literal.replace(/\{[^}]*\}/g, ''))) keys.add(literal)
+    }
+  }
+  return keys
+}
+
 export function translationKeys() {
   const keys = sourceKeys()
+  for (const key of explanationKeys()) keys.add(key)
   const add = (...values) => values.flat().filter(value => typeof value === 'string' && value).forEach(value => keys.add(value))
   add([...lessons, ...endgames, ...starterLessons, firstBlackOpening].flatMap(lessonText))
   add(Object.keys(topics), Object.values(topics))
@@ -78,7 +96,7 @@ export const externalKeys = [
   'Advance after a solved puzzle', 'Allow hints', 'Coach level', 'Main time control',
   'Win', 'Loss', 'Draw', 'Study example', 'white', 'black', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king', 'target',
   'Chessboard', 'Game position', 'Practice chessboard', 'Puzzle chessboard', 'Learn chess board', 'Endgame lesson chessboard',
-  'Opening lesson chessboard', 'Opening line chessboard', 'Settings preview chessboard', 'Piece set preview chessboard',
+  'Opening lesson chessboard', 'Opening line chessboard', 'Opponent’s move {move}', 'Settings preview chessboard', 'Piece set preview chessboard',
   'Brilliant', 'Best', 'Excellent', 'Good', 'Book', 'Forced', 'Inaccuracy', 'Mistake', 'Miss', 'Blunder',
   '{move} is brilliant', '{move} is best', '{move} is excellent', '{move} is good', '{move} is a book move', '{move} is forced',
   '{move} is an inaccuracy', '{move} is a mistake', '{move} is a missed chance', '{move} is a blunder',

@@ -1,3 +1,5 @@
+import { puzzleTracks } from './puzzle-data.mjs'
+
 export const boardThemes = { lavender: 'Lavender', green: 'Classic green', wood: 'Brown wood', blue: 'Blue', gray: 'Gray', contrast: 'High contrast' }
 export const pieceSets = { cburnett: 'Cburnett', merida: 'Merida' }
 export const interfaceThemes = { dark: 'Dark', light: 'Light', system: 'Follow Windows' }
@@ -9,7 +11,8 @@ export const defaults = {
   board: { theme: 'lavender', coordinates: 'inside', lastMove: true, legalDots: true, animation: 'normal', arrows: true, orientation: 'turn' },
   pieces: { set: 'cburnett' },
   interface: { theme: 'dark', accent: 'lavender', scale: 100, compact: false, reduceMotion: false, sounds: false, volume: 55 },
-  training: { dailyGoal: null, timer: true, blitzSeconds: 40, bulletSeconds: 12, autoAdvance: false, hints: true, level: 'auto', timeControl: 'auto' }
+  training: { dailyGoal: null, timer: true, blitzSeconds: puzzleTracks.blitz.clock.seconds, bulletSeconds: puzzleTracks.bullet.clock.seconds,
+    autoAdvance: false, hints: true, level: 'auto', timeControl: 'auto' }
 }
 
 const oneOf = (...options) => value => options.includes(value)
@@ -22,7 +25,7 @@ const validators = {
   pieces: { set: keyOf(pieceSets) },
   interface: { theme: keyOf(interfaceThemes), accent: keyOf(accents), scale: integer(90, 125), compact: boolean,
     reduceMotion: boolean, sounds: boolean, volume: integer(0, 100) },
-  training: { dailyGoal: integer(5, 50), timer: boolean, blitzSeconds: integer(30, 45), bulletSeconds: integer(10, 15),
+  training: { dailyGoal: integer(5, 50), timer: boolean, blitzSeconds: integer(...puzzleTracks.blitz.clock.range), bulletSeconds: integer(...puzzleTracks.bullet.clock.range),
     autoAdvance: boolean, hints: boolean, level: keyOf(levels), timeControl: keyOf(timeControls) }
 }
 

@@ -120,7 +120,7 @@ test('bundled puzzles are legal and the rating adapts', async () => {
     assert.ok(id)
   }
   for (const phase of ['opening', 'middlegame', 'endgame']) {
-    const pick = pickPuzzle(puzzles, { kind: 'phase', value: phase }, 1200, {}, null, () => 0.5)
+    const pick = pickPuzzle(puzzles, { kind: 'phase', value: phase }, { rating: 1200, random: () => 0.5 })
     assert.ok(pick[4].split(' ').includes(phase))
     assert.ok(Math.abs(pick[3] - 1200) <= 125)
   }

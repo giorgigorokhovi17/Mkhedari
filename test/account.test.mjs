@@ -43,7 +43,7 @@ test('remembered profiles keep their own study progress and cached stats during 
   const onDisk = JSON.parse(JSON.stringify(second))
   const back = trackAccount(onDisk, 'first-player', { username: 'First-Player', ratings: {}, publicStats: null })
   assert.equal(back.username, 'first-player')
-  assert.equal(back.puzzles.rating, 1470)
+  assert.equal(back.puzzles.tracks.mix.rating, 1470)
   assert.deepEqual(back.completed, { first: 1 })
   assert.deepEqual(back.games, [game])
   assert.equal(back.syncedAt, 200)

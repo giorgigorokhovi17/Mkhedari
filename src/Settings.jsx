@@ -3,6 +3,7 @@ import { RotateCcw, Volume2 } from 'lucide-react'
 import { Board } from './Board.jsx'
 import { PageTitle } from './Overview.jsx'
 import { playSound } from './preferences.jsx'
+import { puzzleTracks } from './puzzle-data.mjs'
 import { accents, boardThemes, defaults, interfaceThemes, levels, pieceSets, timeControls } from './settings.mjs'
 
 const sections = {
@@ -19,7 +20,8 @@ const sections = {
   ] },
   training: { label: 'Training', fields: [
     ['dailyGoal', 'Daily puzzle goal', Object.fromEntries([['auto', 'Automatic'], ...Array.from({ length: 46 }, (_, i) => [String(i + 5), String(i + 5)])])],
-    ['timer', 'Use puzzle timers'], ['blitzSeconds', 'Blitz timer', [30, 45, ' s']], ['bulletSeconds', 'Bullet timer', [10, 15, ' s']],
+    ['timer', 'Use puzzle timers'], ['blitzSeconds', 'Blitz timer', [...puzzleTracks.blitz.clock.range, ' s']],
+    ['bulletSeconds', 'Bullet timer', [...puzzleTracks.bullet.clock.range, ' s']],
     ['autoAdvance', 'Advance after a solved puzzle'], ['hints', 'Allow hints'], ['level', 'Coach level', levels],
     ['timeControl', 'Main time control', timeControls]
   ] }

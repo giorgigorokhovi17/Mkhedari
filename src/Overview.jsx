@@ -106,7 +106,7 @@ export function Overview({ games, reports, drills, due, username, account, puzzl
       <Stat icon={History} label="Games imported" value={games.filter(game => game.timeClass !== 'sample').length} />
       <Stat icon={ListChecks} label="Games analyzed" value={reviewed} />
       <Stat icon={Target} label="Drills ready" value={due} />
-      <Stat icon={Puzzle} label="Puzzle rating" value={puzzleRecord(puzzles).rating} />
+      <Stat icon={Puzzle} label="Mix puzzle rating" value={puzzleRecord(puzzles, coach.puzzleTargets.mix).rating} />
     </div>
     <div className="overview-lower">
       <section className="panel section-panel">

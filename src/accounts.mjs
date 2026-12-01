@@ -1,10 +1,14 @@
 import { sample } from './study-data.mjs'
 import { readSettings } from './settings.mjs'
 import { readOnboarding } from './coach.mjs'
+import { migratePuzzleTracks } from './puzzle-data.mjs'
 
 export function restoreStudy(saved) {
   const initial = { username: '', games: [], reports: {}, attempts: {}, completed: {}, profiles: {} }
-  return { ...initial, ...saved, settings: readSettings(saved?.settings), onboarding: readOnboarding(saved?.onboarding), coachProfile: saved?.coachProfile ?? null }
+  const profiles = Object.fromEntries(Object.entries(saved?.profiles || {}).map(([key, profile]) =>
+    [key, { ...profile, puzzles: migratePuzzleTracks(profile?.puzzles), onboarding: readOnboarding(profile?.onboarding), coachProfile: profile?.coachProfile ?? null }]))
+  return { ...initial, ...saved, profiles, puzzles: migratePuzzleTracks(saved?.puzzles), settings: readSettings(saved?.settings),
+    onboarding: readOnboarding(saved?.onboarding), coachProfile: saved?.coachProfile ?? null }
 }
 
 export function trackAccount(study, username, account) {
@@ -29,7 +33,7 @@ export function trackAccount(study, username, account) {
     games: [...(saved?.games || []), ...examples],
     reports: { ...saved?.reports, ...Object.fromEntries(exampleReports) },
     attempts: { ...saved?.attempts, ...Object.fromEntries(exampleAttempts) },
-    puzzles: study.username ? saved?.puzzles : study.puzzles,
+    puzzles: migratePuzzleTracks(study.username ? saved?.puzzles : study.puzzles),
     completed: (study.username ? saved?.completed : study.completed) || {},
     coachProfile: saved?.coachProfile ?? null, onboarding: readOnboarding(study.username ? saved?.onboarding : study.onboarding)
   }

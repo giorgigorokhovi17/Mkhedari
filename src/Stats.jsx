@@ -2,7 +2,7 @@ import React from 'react'
 import { RefreshCw, UserRound } from 'lucide-react'
 import { Avatar } from './Account.jsx'
 import { Empty, PageTitle, capitalize } from './Overview.jsx'
-import { puzzleRecord } from './puzzle-data.mjs'
+import { puzzleRecord, puzzleTracks, trackPuzzleRecord } from './puzzle-data.mjs'
 import { endgames, lessons, trainingFocus } from './study-data.mjs'
 
 const number = new Intl.NumberFormat()
@@ -95,9 +95,9 @@ function ChessComPuzzles({ stats }) {
   </section>
 }
 
-export function PlayerStats({ study, drills, busy, onConnect, onSync, onManage }) {
+export function PlayerStats({ study, coach, drills, busy, onConnect, onSync, onManage }) {
   const { username, account, games, reports, attempts, completed } = study
-  const puzzles = puzzleRecord(study.puzzles)
+  const puzzles = puzzleRecord(study.puzzles, coach.puzzleTargets.mix)
   const imported = games.filter(game => game.timeClass !== 'sample')
   const positions = drills.filter(drill => drill.game.timeClass !== 'sample')
   const due = positions.filter(drill => (attempts[drill.id]?.dueAt || 0) <= Date.now()).length
@@ -121,10 +121,16 @@ export function PlayerStats({ study, drills, busy, onConnect, onSync, onManage }
         <section className="panel section-panel">
           <div className="section-head"><h2>Mkhedari puzzles</h2></div>
           <MetricList items={[
-            ['Puzzle rating', format(puzzles.rating)], ['Solved', format(puzzles.solved)],
+            ['Mix puzzle rating', format(puzzles.rating)], ['Solved', format(puzzles.solved)],
             ['Attempts', format(puzzles.attempts)], ['Solve rate', puzzles.attempts ? `${Math.round(puzzles.solved / puzzles.attempts * 100)}%` : null],
-            ['Current streak', format(puzzles.streak)], ['Best streak', format(puzzles.best)]
+            ['Mix streak', format(puzzles.streak)], ['Best streak', format(puzzles.best)]
           ]} />
+          {['rapid', 'blitz', 'bullet'].some(track => study.puzzles?.tracks?.[track]) && <MetricList className="stats-extra" items={
+            ['rapid', 'blitz', 'bullet'].filter(track => study.puzzles.tracks[track]).map(track => {
+              const record = trackPuzzleRecord(study.puzzles, track)
+              const speed = record.speedCount ? ` · ${Math.round(record.speedTotal / record.speedCount)}/100 speed` : ''
+              return [puzzleTracks[track].label, `${format(record.rating)} · ${format(record.solved)} solved${speed}`]
+            })} />}
         </section>
       </div>
       <section className="panel section-panel">

@@ -13,7 +13,7 @@ import { Preferences } from './preferences.jsx'
 import { readSettings } from './settings.mjs'
 import { buildCoachProfile } from './coach.mjs'
 import { mergeGames, restoreStudy, trackAccount } from './accounts.mjs'
-import { recordPuzzle } from './puzzle-data.mjs'
+import { recordTrackPuzzle, trackPuzzleRecord } from './puzzle-data.mjs'
 import './style.css'
 
 const storageKey = 'chess-study-v1'
@@ -162,10 +162,12 @@ function App() {
     setPuzzleFilter(filter)
   }
 
-  function recordPuzzleResult(puzzle, won) {
-    const next = recordPuzzle(study.puzzles, puzzle, won)
-    setStudy(previous => ({ ...previous, puzzles: recordPuzzle(previous.puzzles, puzzle, won) }))
-    return next
+  function recordPuzzleResult(puzzle, won, options) {
+    const timing = { ...options, now: Date.now() }
+    const next = recordTrackPuzzle(study.puzzles, puzzle, won, timing)
+    setStudy(previous => previous.username === study.username
+      ? { ...previous, puzzles: recordTrackPuzzle(previous.puzzles, puzzle, won, timing) } : previous)
+    return trackPuzzleRecord(next, options.track, options.seed)
   }
 
   function openGame(game) {
@@ -364,14 +366,14 @@ function App() {
               onAnalyze={() => practiceGame && runAnalysis([practiceGame])} onBack={() => practiceGameById(null)}
               onGame={() => practiceGame && openGame(practiceGame)} />)}
         {tab === 'puzzles' && (puzzleFilter
-          ? <PuzzleSession key={JSON.stringify(puzzleFilter)} filter={puzzleFilter} record={study.puzzles}
+          ? <PuzzleSession key={study.username + JSON.stringify(puzzleFilter)} filter={puzzleFilter} record={study.puzzles} coach={coach}
             onRecord={recordPuzzleResult} onBack={() => setPuzzleFilter(null)} />
-          : <PuzzleHome record={study.puzzles} onStart={setPuzzleFilter} />)}
+          : <PuzzleHome record={study.puzzles} coach={coach} onStart={setPuzzleFilter} />)}
         {tab === 'openings' && <Openings games={activeGames} complete={study.completed} onComplete={completeLesson}
           onPuzzles={() => openPuzzles({ kind: 'phase', value: 'opening' })} />}
         {tab === 'endgames' && <Endgames complete={study.completed} onComplete={completeLesson}
           onPuzzles={value => openPuzzles({ kind: value === 'endgame' ? 'phase' : 'theme', value })} />}
-        {tab === 'stats' && <PlayerStats study={study} drills={allDrills} busy={syncing || !!job}
+        {tab === 'stats' && <PlayerStats study={study} coach={coach} drills={allDrills} busy={syncing || !!job}
           onConnect={() => setShowImport(true)} onSync={() => syncAccount(study.username)} onManage={() => setShowAccount(true)} />}
         {tab === 'settings' && <Settings settings={settings} onChange={(section, values) => setStudy(previous => ({
           ...previous, settings: readSettings({ ...previous.settings, [section]: values })

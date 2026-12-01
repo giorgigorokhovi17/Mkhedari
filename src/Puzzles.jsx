@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { ArrowLeft, ArrowRight, Castle, Crown, Eye, Flame, Lightbulb, Puzzle, RotateCcw, Shuffle, Sparkles,
+import { ArrowLeft, ArrowRight, Clock3, Crown, Eye, Flame, Lightbulb, Puzzle, RotateCcw, Sparkles,
   Swords, Target, Trophy, Zap } from 'lucide-react'
 import { Board } from './Board.jsx'
 import { PageTitle } from './Overview.jsx'
 import puzzles from './puzzles.json'
-import { phases, pickPuzzle, puzzleRecord, themeGroups, themes, today } from './puzzle-data.mjs'
+import { phases, pickPuzzle, puzzleRecord, puzzleTiming, puzzleTracks, themeGroups, themes, today, trackPuzzleRecord } from './puzzle-data.mjs'
 import { playSound, usePreferences } from './preferences.jsx'
 import { dailyPuzzleGoal } from './settings.mjs'
 
@@ -17,12 +17,16 @@ function toMove(uci) {
 
 export function filterName(filter) {
   if (!filter || filter.kind === 'mix') return 'Rated training'
+  if (filter.kind === 'track') return puzzleTracks[filter.value].label + ' training'
+  if (filter.kind === 'lesson') return filter.title + ' practice'
   return phases[filter.value]?.label || themes[filter.value]?.label || filter.value
 }
 
-export function PuzzleHome({ record, onStart }) {
-  const dailyGoal = dailyPuzzleGoal(usePreferences())
-  const stats = puzzleRecord(record)
+export function PuzzleHome({ record, coach, onStart }) {
+  const dailyGoal = dailyPuzzleGoal(usePreferences(), coach.level)
+  const stats = puzzleRecord(record, coach.puzzleTargets.mix)
+  const recommended = coach.recommendations.find(item => item.kind === 'puzzles').track
+  const tracks = [...new Set([recommended, ...['rapid', 'blitz', 'bullet'].filter(mode => coach.activeModes.includes(mode)), 'mix'])]
   const day = stats.days[today()] || { ok: 0, n: 0 }
   const accuracy = stats.attempts ? Math.round(stats.solved / stats.attempts * 100) : null
   const counts = useMemo(() => {
@@ -33,20 +37,26 @@ export function PuzzleHome({ record, onStart }) {
   return <>
     <PageTitle title="Puzzles" subtitle={puzzles.length.toLocaleString() + ' rated puzzles from real games, matched to your level.'} />
     <div className="stats puzzle-stats">
-      <div className="panel stat"><span className="stat-icon"><Trophy size={20} /></span><div><strong>{stats.rating}</strong><span>Puzzle rating</span></div></div>
+      <div className="panel stat"><span className="stat-icon"><Trophy size={20} /></span><div><strong>{stats.rating}</strong><span>Mix puzzle rating</span></div></div>
       <div className="panel stat"><span className="stat-icon"><Target size={20} /></span><div><strong>{Math.min(day.n, dailyGoal)} / {dailyGoal}</strong><span>Today’s goal</span></div>
         <div className="goal-ring" style={{ '--goal': Math.min(1, day.n / dailyGoal) }} /></div>
-      <div className="panel stat"><span className="stat-icon"><Flame size={20} /></span><div><strong>{stats.streak}</strong><span>Streak · best {stats.best}</span></div></div>
+      <div className="panel stat"><span className="stat-icon"><Flame size={20} /></span><div><strong>{stats.streak}</strong><span>Mix streak · best {stats.best} across tracks</span></div></div>
       <div className="panel stat"><span className="stat-icon"><Sparkles size={20} /></span><div><strong>{accuracy === null ? '—' : accuracy + '%'}</strong><span>{stats.attempts} solved or tried</span></div></div>
     </div>
-    <section className="panel puzzle-hero">
-      <div>
-        <div className="topic-label"><Shuffle size={16} /> Adaptive mix</div>
-        <h2>Rated training</h2>
-        <p>Puzzles from every phase, picked close to your rating. Your rating rises as you solve them.</p>
-      </div>
-      <button className="button primary large" onClick={() => onStart({ kind: 'mix' })}><Puzzle size={18} /> Start solving <ArrowRight size={16} /></button>
-    </section>
+    <div className="puzzle-track-grid">{tracks.map(track => {
+      const config = puzzleTracks[track]
+      const data = trackPuzzleRecord(record, track, coach.puzzleTargets[track])
+      const chessRating = coach.ratings[track]?.rating
+      return <section className="panel section-panel puzzle-track" key={track}>
+        <div className="section-head"><h2>{config.label}</h2>{track === recommended && <small className="topic-label">Recommended</small>}</div>
+        <p>{config.description}</p>
+        <p><strong>{data.rating} puzzle rating</strong>{chessRating != null && <small className="muted"> · {chessRating} Chess.com</small>}</p>
+        <button className={'button ' + (track === recommended ? 'primary' : 'secondary')}
+          onClick={() => onStart(track === 'mix' ? { kind: 'mix' } : { kind: 'track', value: track })}>
+          <Puzzle size={16} /> {track === 'mix' ? 'Start solving' : 'Train ' + config.label}<ArrowRight size={15} />
+        </button>
+      </section>
+    })}</div>
     <h2 className="section-title">By game phase</h2>
     <div className="phase-grid">{Object.entries(phases).map(([id, phase]) => {
       const Icon = phaseIcons[id]
@@ -73,14 +83,25 @@ export function PuzzleHome({ record, onStart }) {
   </>
 }
 
-export function PuzzleSession({ filter, record, onRecord, onBack }) {
+export function PuzzleSession({ filter, record, coach, onRecord, onBack }) {
   const settings = usePreferences()
-  const stats = puzzleRecord(record)
-  const [puzzle, setPuzzle] = useState(() => pickPuzzle(puzzles, filter, stats.rating, stats.log))
+  const track = filter.kind === 'track' ? filter.value : 'mix'
+  const seed = coach.puzzleTargets[track]
+  const stats = trackPuzzleRecord(record, track, seed)
+  const clockConfig = puzzleTracks[track].clock
+  const clock = clockConfig && settings.training.timer ? { ...clockConfig, seconds: settings.training[clockConfig.setting] } : null
+  const weaknesses = [...(coach.weaknessByMode[track] || []), ...coach.weaknesses].slice(0, 5).flatMap(item => item.tags)
+  const easy = filter.easy || coach.level === 'starter' || coach.level === 'beginner'
+  function choosePuzzle(exclude) {
+    return pickPuzzle(puzzles, filter, { rating: stats.rating, log: stats.log, track, weaknesses, easy, exclude })
+  }
+  const [puzzle, setPuzzle] = useState(() => choosePuzzle())
   const [state, setState] = useState(null)
   const [hint, setHint] = useState(0)
   const [result, setResult] = useState(null)
+  const [remaining, setRemaining] = useState(null)
   const timers = useRef([])
+  const began = useRef(null)
   const recorded = useRef(false)
   const retrying = useRef(false)
   const solution = puzzle ? puzzle[2].split(' ') : []
@@ -98,10 +119,15 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
     timers.current.forEach(clearTimeout)
     timers.current = []
     recorded.current = false
+    began.current = null
     setHint(0)
     setResult(null)
+    setRemaining(null)
     setState({ fen: puzzle[1], ply: 0, last: [], status: 'intro', mark: null, failed: false })
-    later(() => setState(previous => advance(previous, 0)), 650)
+    later(() => {
+      began.current = performance.now()
+      setState(previous => advance(previous, 0))
+    }, 650)
   }, [puzzle])
 
   function advance(previous, ply) {
@@ -110,7 +136,7 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
     return { ...previous, fen: chess.fen(), ply: ply + 1, last: [move.from, move.to], status: 'play', mark: null }
   }
 
-  function finish(won) {
+  function finish(won, seconds = elapsed()) {
     if (recorded.current) return
     recorded.current = true
     playSound(won ? 'correct' : 'wrong', settings.interface)
@@ -118,13 +144,38 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
       setResult({ won, change: 0, retry: true })
       return
     }
-    const before = stats.rating
-    const next = onRecord(puzzle, won)
-    setResult({ won, change: next.rating - before })
+    const timing = puzzleTiming(clock, seconds, won)
+    const next = onRecord(puzzle, won, { track, seed, ...timing })
+    setResult({ won, change: next.rating - stats.rating, ...timing })
   }
+
+  const elapsed = () => began.current == null ? 0 : (performance.now() - began.current) / 1000
+
+  function expire() {
+    finish(false)
+    timers.current.forEach(clearTimeout)
+    setState(previous => ({ ...previous, status: 'timeout', failed: true }))
+  }
+
+  useEffect(() => {
+    if (!clock || retrying.current || recorded.current || !['play', 'reply'].includes(state?.status)) return
+    const update = () => {
+      const left = Math.max(0, Math.ceil(clock.seconds - elapsed()))
+      setRemaining(left)
+      if (!left && clock.kind === 'hard' && !recorded.current) expire()
+    }
+    update()
+    const timer = setInterval(update, 150)
+    return () => clearInterval(timer)
+  }, [puzzle, state?.status, clock?.kind, clock?.seconds])
 
   function play(move) {
     if (!state || state.status !== 'play') return
+    const seconds = elapsed()
+    if (clock?.kind === 'hard' && !retrying.current && !recorded.current && seconds >= clock.seconds) {
+      expire()
+      return
+    }
     const expected = solution[state.ply]
     const mates = new Chess(move.after).isCheckmate()
     if (move.lan === expected || mates) {
@@ -132,11 +183,11 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
       const done = ply >= solution.length || mates
       setHint(0)
       setState({ ...state, fen: move.after, ply, last: [move.from, move.to], status: done ? 'solved' : 'reply', mark: { square: move.to, cls: 'best' } })
-      if (done) finish(!state.failed && hint === 0)
+      if (done) finish(!state.failed && hint === 0, seconds)
       else later(() => setState(previous => ({ ...advance(previous, ply), status: 'play' })), 420)
     } else {
       setState({ ...state, fen: move.after, last: [move.from, move.to], status: 'wrong', mark: { square: move.to, cls: 'mistake' }, failed: true, retry: state })
-      if (!recorded.current) finish(false)
+      if (!recorded.current) finish(false, seconds)
       later(() => setState(previous => previous.retry ? { ...previous.retry, failed: true, status: 'play', mark: null } : previous), 700)
     }
   }
@@ -153,9 +204,8 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
   }
 
   function nextPuzzle() {
-    const latest = puzzleRecord(record)
     retrying.current = false
-    setPuzzle(pickPuzzle(puzzles, filter, latest.rating, latest.log, puzzle?.[0]))
+    setPuzzle(choosePuzzle(puzzle ? [puzzle[0]] : []))
   }
 
   useEffect(() => {
@@ -167,7 +217,7 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
   useEffect(() => {
     function onKey(event) {
       if (document.querySelector('dialog[open]')) return
-      if ((event.key === 'Enter' || event.key === 'ArrowRight') && state && ['solved', 'shown'].includes(state.status)) {
+      if ((event.key === 'Enter' || event.key === 'ArrowRight') && state && ['solved', 'shown', 'timeout'].includes(state.status)) {
         event.preventDefault()
         nextPuzzle()
       }
@@ -183,7 +233,7 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
 
   const expected = state && state.status === 'play' ? solution[state.ply] : null
   const toMoveColor = solver === 'w' ? 'White' : 'Black'
-  const done = state && ['solved', 'shown'].includes(state.status)
+  const done = state && ['solved', 'shown', 'timeout'].includes(state.status)
   const puzzleThemes = puzzle[4].split(' ').filter(theme => themes[theme])
   const phase = ['opening', 'middlegame', 'endgame'].find(name => puzzle[4].includes(name))
   const movesLeft = Math.ceil((solution.length - 1) / 2)
@@ -201,22 +251,28 @@ export function PuzzleSession({ filter, record, onRecord, onBack }) {
           <div className="puzzle-turn">
             <span className={'turn-dot ' + solver} />
             <div>
-              <h2>{done ? (state.status === 'solved' && !state.failed && result?.won ? 'Solved!' : state.status === 'solved' ? 'Solved with help' : 'Solution shown')
+              <h2>{done ? (state.status === 'solved' && !state.failed && result?.won ? 'Solved!' : state.status === 'solved' ? 'Solved with help'
+                : state.status === 'timeout' ? 'Time’s up' : 'Solution shown')
                 : state?.status === 'wrong' ? 'Not this move' : state?.status === 'intro' ? 'Get ready…' : 'Your turn'}</h2>
               <p>{done ? 'Press Enter or → for the next puzzle.'
                 : state?.status === 'wrong' ? 'That move doesn’t work. Look again.'
                 : 'Find the best move for ' + toMoveColor + (movesLeft > 1 ? ' · ' + movesLeft + ' moves to find' : '') + '.'}</p>
             </div>
           </div>
+          {clock && !done && !recorded.current && !retrying.current && <p className="puzzle-clock"><Clock3 size={16} />
+            {remaining === 0 ? 'Over the time target' : `${remaining ?? clock.seconds} s · ${clock.kind === 'soft' ? 'time target' : 'remaining'}`}</p>}
           {result && !result.retry && <div className={'rating-change ' + (result.change >= 0 ? 'up' : 'down')}>
             <Trophy size={16} /> {stats.rating} <strong>{result.change >= 0 ? '+' + result.change : '−' + Math.abs(result.change)}</strong>
           </div>}
+          {result?.seconds != null && <p className="puzzle-clock"><Clock3 size={16} /> {result.seconds} s
+            {result.slow ? ' · over target' : ''}{result.speed != null ? ` · speed score ${result.speed}/100` : ''}</p>}
           <div className="actions">
             {done ? <button className="button primary" onClick={nextPuzzle}>Next puzzle <ArrowRight size={16} /></button> : <>
               {settings.training.hints && <button className="button secondary" onClick={() => setHint(Math.min(2, hint + 1))} disabled={state?.status !== 'play' || hint >= 2}>
                 <Lightbulb size={16} /> {hint === 0 ? 'Hint' : 'Show the move'}</button>}
-              <button className="button ghost" onClick={showSolution} disabled={!state || !['play', 'wrong'].includes(state.status)}><Eye size={16} /> Solution</button>
+              <button className="button ghost" onClick={showSolution} disabled={state?.status !== 'play'}><Eye size={16} /> Solution</button>
             </>}
+            {state?.status === 'timeout' && <button className="button secondary" onClick={showSolution}><Eye size={16} /> Solution</button>}
             {done && <button className="button ghost" onClick={() => { retrying.current = true; setPuzzle([...puzzle]) }}><RotateCcw size={15} /> Retry</button>}
           </div>
         </section>

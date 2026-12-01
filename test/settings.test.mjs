@@ -18,7 +18,7 @@ test('fills missing and invalid settings while keeping valid preferences', () =>
 test('loads old study files and keeps settings global when switching Chess.com accounts', () => {
   const old = restoreStudy(JSON.parse('{"username":"first","puzzles":{"rating":1250}}'))
   assert.equal(old.username, 'first')
-  assert.equal(old.puzzles.rating, 1250)
+  assert.equal(old.puzzles.tracks.mix.rating, 1250)
   assert.deepEqual(old.settings, defaults)
   const settings = readSettings({ board: { theme: 'blue' } })
   const second = trackAccount({ ...old, settings }, 'second', null)

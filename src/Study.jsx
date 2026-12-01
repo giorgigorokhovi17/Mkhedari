@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, Clock3, Crosshair,
-  Flag, Layers, Lightbulb, ShieldCheck, Zap, Loader2, Play, RotateCcw, Sparkles, Swords, Target, TrendingUp } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, Clock3, Crosshair,
+  Flag, Layers, Lightbulb, ShieldCheck, Zap, Loader2, Play, RotateCcw, Swords, Target, TrendingUp } from 'lucide-react'
 import { Board } from './Board.jsx'
 import { colorName, modeName, outcomeName, PageTitle, versus } from './Overview.jsx'
 import { formatDate, t, tn, translateText } from './i18n.mjs'
@@ -146,7 +146,7 @@ export function Review({ game, report, progress, busy, onBack, onAnalyze, onPrac
       <div className="study-side">
         <section className="panel section-panel coach">
           {!report ? <>
-            <div className="section-head"><h2>{t('Game review')}</h2><Sparkles size={19} /></div>
+            <div className="section-head"><h2>{t('Game review')}</h2></div>
             <p>{t('Stockfish checks every move, labels it from Brilliant to Blunder, and explains what went right or wrong.')}</p>
             <p className="fair-note"><ShieldCheck size={14} /> {t('Analysis is only available for finished games.')}</p>
             <button className="button primary" onClick={onAnalyze} disabled={busy}>
@@ -154,7 +154,7 @@ export function Review({ game, report, progress, busy, onBack, onAnalyze, onPrac
               {progress ? t(progress.stage) + ' · ' + progress.done + '/' + progress.total : t('Analyze game')}
             </button>
           </> : !detailed ? <>
-            <div className="section-head"><h2>{t('Move-by-move feedback')}</h2><Sparkles size={19} /></div>
+            <div className="section-head"><h2>{t('Move-by-move feedback')}</h2></div>
             <p>{t('This game was analyzed before move-by-move feedback existed. Analyze it again to label every move.')}</p>
             <button className="button secondary" onClick={onAnalyze} disabled={busy}>
               {busy && progress ? <span className="spinner" /> : <Crosshair size={17} />}
@@ -175,7 +175,7 @@ export function Review({ game, report, progress, busy, onBack, onAnalyze, onPrac
             <div className="actions">
               {current.best && <button className="button secondary" onClick={() =>
                 setLine({ title: 'Best line', fen: moves[cursor - 1].before, moves: current.bestPv, cursor: 1 })}>
-                <Sparkles size={15} /> {t('Show best line')}</button>}
+                {t('Show best line')}</button>}
               {current.replyPv?.length > 1 && <button className="button ghost" onClick={() =>
                 setLine({ title: 'What happens next', fen: moves[cursor - 1].before, moves: current.replyPv, cursor: 2 })}>
                 <Play size={15} /> {t('Show the follow-up')}</button>}
@@ -183,9 +183,9 @@ export function Review({ game, report, progress, busy, onBack, onAnalyze, onPrac
                 <button className="button ghost" onClick={() => onPractice(current.ply)}><Target size={15} /> {t('Practice this')}</button>}
             </div>
           </> : <>
-            <div className="section-head"><h2>{t('Game review')}</h2><Sparkles size={19} /></div>
+            <div className="section-head"><h2>{t('Game review')}</h2></div>
             <p>{t('Step through the game with ← and → or click any move to see how strong it was and why.')}</p>
-            <button className="button primary" onClick={() => setCursor(1)}>{t('Start review')} <ArrowRight size={16} /></button>
+            <button className="button primary" onClick={() => setCursor(1)}>{t('Start review')}</button>
           </>}
         </section>
         {detailed && <section className="panel section-panel summary-panel">
@@ -221,7 +221,7 @@ export function Review({ game, report, progress, busy, onBack, onAnalyze, onPrac
             <div className="actions"><button className="button secondary" onClick={() => onPractice(focus.ply)}><Target size={16} /> {t('Practice position')}</button>
               {line && !detailed && <button className="button ghost" onClick={() => setLine(null)}>{t('Return to game')}</button>}</div>
           </div>}
-          {!focus && suggested && <button className="button secondary" onClick={() => { setLine(null); setCursor(suggested.ply) }}>{t('Jump to the biggest mistake')} <ArrowRight size={16} /></button>}
+          {!focus && suggested && <button className="button secondary" onClick={() => { setLine(null); setCursor(suggested.ply) }}>{t('Jump to the biggest mistake')}</button>}
         </section>}
         <section className="panel section-panel moves-panel">
           <div className="section-head"><h2>{t('Moves')}</h2><Swords size={18} /></div>
@@ -255,12 +255,12 @@ export function PracticeMenu({ games, reports, drills, attempts, due, coach, job
     {reviewed.length > 0 && <section className="panel practice-all">
       <span className="stat-icon"><Target size={21} /></span><div><strong>{t('{mode} review', { mode: modeName(mode) })}</strong>
         <p>{t('{n} due', { n: ready })}{focus ? ' · ' + t('Focus: {theme}', { theme: t(focus.theme) }) : ''}</p></div>
-      <button className="button primary" onClick={() => onMode(mode)}>{t('Review {mode}', { mode: modeName(mode) })} <ArrowRight size={16} /></button>
+      <button className="button primary" onClick={() => onMode(mode)}>{t('Review {mode}', { mode: modeName(mode) })}</button>
     </section>}
     {drills.length > 0 && <section className="panel practice-all">
       <span className="stat-icon"><Layers size={21} /></span>
       <div><strong>{t('Mixed review')}</strong><p>{t('{n} due across all games', { n: due })} · {tn(drills.length, '{n} saved position', '{n} saved positions')}</p></div>
-      <button className="button primary" onClick={onAll}>{t('Start mixed review')} <ArrowRight size={16} /></button>
+      <button className="button primary" onClick={onAll}>{t('Start mixed review')}</button>
     </section>}
     {games.length ? <section className="panel section-panel practice-games">
       <div className="section-head"><h2>{t('Your games')}</h2><small className="muted">{tn(games.length, '{n} game', '{n} games')}</small></div>
@@ -285,7 +285,7 @@ export function PracticeMenu({ games, reports, drills, attempts, due, coach, job
       })}
     </section> : <section className="panel empty"><span className="stat-icon"><Target size={23} /></span><h2>{t('No games to practice yet')}</h2>
       <p>{t('Import your Chess.com games, then choose one here to practice its mistakes.')}</p>
-      <div className="actions"><button className="button primary" onClick={onImport}>{t('Import games')} <ArrowRight size={16} /></button>
+      <div className="actions"><button className="button primary" onClick={onImport}>{t('Import games')}</button>
         <button className="button ghost" onClick={onSample}><Play size={15} /> {t('Try a sample')}</button></div></section>}
   </>
 }
@@ -300,7 +300,7 @@ export function PracticeWaiting({ game, report, progress, analyzing, busy, onAna
         <p>{progress ? t(progress.stage) + ' · ' + progress.done + '/' + progress.total : t('Starting Stockfish')}</p>
         <div className="progress-track"><div style={{ width: (progress ? progress.done / Math.max(1, progress.total) * 100 : 3) + '%' }} /></div></>
         : report ? <><h2>{t('Nothing to practice here')}</h2><p>{t('Stockfish found no mistakes of yours worth drilling in this game.')}</p>
-          <div className="actions"><button className="button primary" onClick={onGame}>{t('Review the game')} <ArrowRight size={16} /></button></div></>
+          <div className="actions"><button className="button primary" onClick={onGame}>{t('Review the game')}</button></div></>
         : game ? <><h2>{t('This game isn’t analyzed yet')}</h2><p>{t('Analyze it to turn your mistakes into practice positions.')}</p>
           <div className="actions"><button className="button primary" onClick={onAnalyze} disabled={busy}><Crosshair size={16} /> {t('Analyze game')}</button></div></>
         : <><h2>{t('No positions are saved yet')}</h2><p>{t('Analyze a game to fill your mixed review.')}</p></>}
@@ -399,7 +399,7 @@ export function Practice({ drill, game, mode, queue, attempts, onSelect, onRecor
           {finished ? <>
             <p>{translateText(drill.explanation)} {t(drill.takeaway)}</p>
             <div className="line-static"><small>{t('Stronger line')}</small><strong>{drill.alternative.join(' ')}</strong></div>
-            <div className="actions">{queue.length > 1 && <button className="button primary" onClick={onNext}>{t('Next position')} <ArrowRight size={16} /></button>}
+            <div className="actions">{queue.length > 1 && <button className="button primary" onClick={onNext}>{t('Next position')}</button>}
               <button className="button secondary" onClick={onGame}>{t('Review the game')}</button></div>
           </> : <div className="actions">{settings.training.hints && <button className="button secondary" onClick={() => setHint(!hint)} disabled={checking}><Lightbulb size={16} /> {t(hint ? 'Hide hint' : 'Hint')}</button>}
             <button className="button ghost" onClick={reveal} disabled={checking}>{t('Show solution')}</button></div>}
@@ -447,7 +447,7 @@ export function Openings({ coach, complete, initialLesson, onComplete, onPuzzles
       <section className="panel train-banner">
         <span className="stat-icon"><BookOpen size={20} /></span>
         <div><strong>{t('Learn chess')}</strong><p>{next ? t('Next lesson') + ' · ' + t(next.name) : t('Review the rules and opening principles.')}</p></div>
-        <button className="button primary" onClick={() => setLearning(true)}>{t('Learn chess')} <ArrowRight size={16} /></button>
+        <button className="button primary" onClick={() => setLearning(true)}>{t('Learn chess')}</button>
       </section>
       <h2 className="section-title">{t('First opening lines')}</h2>
       <LessonCards items={firstLines} complete={complete} onSelect={setActive} recommended={firstLines.map(lesson => lesson.id)} />
@@ -466,7 +466,7 @@ export function Openings({ coach, complete, initialLesson, onComplete, onPuzzles
     <section className="panel train-banner">
       <span className="stat-icon"><Zap size={20} /></span>
       <div><strong>{t('Opening puzzles')}</strong><p>{t('Punish early mistakes and traps from real games.')}</p></div>
-      <button className="button secondary" onClick={onPuzzles}>{t('Solve opening puzzles')} <ArrowRight size={16} /></button>
+      <button className="button secondary" onClick={onPuzzles}>{t('Solve opening puzzles')}</button>
     </section>
     <h2 className="section-title">{t('Play as White')}</h2>
     <LessonCards items={cards(true)} complete={complete} onSelect={setActive} recommended={recommendations} />
@@ -487,7 +487,7 @@ export function Endgames({ coach, complete, initialLesson, onComplete, onPuzzles
     <PageTitle title={t('Endgames')} subtitle={t('Learn the key techniques, then test them on real endgame puzzles.')} />
     {weakness && <section className="panel train-banner"><span className="stat-icon"><Target size={20} /></span>
       <div><strong>{t('Endgame focus')}</strong><p>{tn(weakness.total, 'Endgame mistakes in {count} of your last analyzed {mode} game.', 'Endgame mistakes in {count} of your last {n} analyzed {mode} games.', { count: weakness.count, mode: modeName(weakness.mode) })}</p></div>
-      <button className="button secondary" onClick={() => onPuzzles(experienced ? 'rookEndgame' : 'endgame')}>{t('Practice endgames')} <ArrowRight size={16} /></button>
+      <button className="button secondary" onClick={() => onPuzzles(experienced ? 'rookEndgame' : 'endgame')}>{t('Practice endgames')}</button>
     </section>}
     {groups.map(category => <section key={category}>
       <h2 className="section-title">{t(category)}</h2>
@@ -522,7 +522,7 @@ function LessonCards({ items, complete, onSelect, recommended = [] }) {
       </div>
       <p>{t(lesson.description)}</p>
       {recommended.includes(lesson.id) && <small className="topic-label">{t('Recommended for you')}</small>}
-      <div className="lesson-link">{complete[lesson.id] ? <><Check size={16} /> {t('Completed · review')}</> : <>{t('Start lesson')} <ArrowRight size={16} /></>}</div>
+      <div className="lesson-link">{complete[lesson.id] ? <><Check size={16} /> {t('Completed · review')}</> : <>{t('Start lesson')}</>}</div>
     </button>)}</div>
 }
 
@@ -574,7 +574,7 @@ function StarterExercises({ lesson, backLabel, onBack, onPractice }) {
         {error && <p className="feedback" role="status">{error}</p>}
         {reveal && <p className="hint"><Lightbulb size={16} /> {t('Move {from} to {to}.', { from: origin, to: target })}</p>}
         <div className="actions">
-          {done ? <button className="button primary" onClick={onPractice}>{t('Start three puzzles')} <ArrowRight size={16} /></button>
+          {done ? <button className="button primary" onClick={onPractice}>{t('Start three puzzles')}</button>
             : settings.training.hints && !move && <button className="button secondary" onClick={() => setReveal(!reveal)}><Lightbulb size={16} />{t(reveal ? 'Hide hint' : 'Hint')}</button>}
         </div>
       </section>

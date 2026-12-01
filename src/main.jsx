@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLine, ArrowRight, BookOpen, ChartNoAxesColumnIncreasing, Crown, History, House, Moon, Puzzle, Search, Settings as Gear, Sun, Target, X } from 'lucide-react'
+import { ArrowDownToLine, BookOpen, ChartNoAxesColumnIncreasing, Crown, History, House, Moon, Puzzle, Search, Settings as Gear, Sun, Target, X } from 'lucide-react'
 import { orderedDrills, sample, schedule } from './study-data.mjs'
 import { Overview, Games, ImportDialog, Empty, PageTitle, modeName, outcomeName, versus } from './Overview.jsx'
 import { Review, Practice, PracticeMenu, PracticeWaiting, Openings, Endgames } from './Study.jsx'
@@ -441,7 +441,7 @@ function App() {
       </div>
       {job?.batch && tab !== 'games' && <div className="batch-float" role="status">
         <span className="spinner" /> {t('Analyzing game {index} of {total}', { index: job.index + 1, total: job.total })}
-        <button className="button ghost" onClick={() => navigate('games')}>{t('View progress')} <ArrowRight size={15} /></button>
+        <button className="button ghost" onClick={() => navigate('games')}>{t('View progress')}</button>
       </div>}
     </main>
     </div>

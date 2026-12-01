@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { ArrowLeft, ArrowRight, Clock3, Crown, Eye, Flame, Lightbulb, Puzzle, RotateCcw, Sparkles,
+import { ArrowLeft, Clock3, Crown, Eye, Flame, Lightbulb, Puzzle, RotateCcw, Percent,
   Swords, Target, Trophy, Zap } from 'lucide-react'
 import { Board } from './Board.jsx'
 import { PageTitle } from './Overview.jsx'
@@ -42,7 +42,7 @@ export function PuzzleHome({ record, coach, onStart }) {
       <div className="panel stat"><span className="stat-icon"><Target size={20} /></span><div><strong>{Math.min(day.n, dailyGoal)} / {dailyGoal}</strong><span>{t('Today’s goal')}</span></div>
         <div className="goal-ring" style={{ '--goal': Math.min(1, day.n / dailyGoal) }} /></div>
       <div className="panel stat"><span className="stat-icon"><Flame size={20} /></span><div><strong>{stats.streak}</strong><span>{t('Mix streak · best {n} across tracks', { n: stats.best })}</span></div></div>
-      <div className="panel stat"><span className="stat-icon"><Sparkles size={20} /></span><div><strong>{accuracy === null ? '—' : accuracy + '%'}</strong><span>{t('{n} solved or tried', { n: stats.attempts })}</span></div></div>
+      <div className="panel stat"><span className="stat-icon"><Percent size={20} /></span><div><strong>{accuracy === null ? '—' : accuracy + '%'}</strong><span>{t('{n} solved or tried', { n: stats.attempts })}</span></div></div>
     </div>
     <div className="puzzle-track-grid">{tracks.map(track => {
       const config = puzzleTracks[track]
@@ -54,7 +54,7 @@ export function PuzzleHome({ record, coach, onStart }) {
         <p><strong>{t('{n} puzzle rating', { n: data.rating })}</strong>{chessRating != null && <small className="muted"> · {chessRating} Chess.com</small>}</p>
         <button className={'button ' + (track === recommended ? 'primary' : 'secondary')}
           onClick={() => onStart(track === 'mix' ? { kind: 'mix' } : { kind: 'track', value: track })}>
-          <Puzzle size={16} /> {track === 'mix' ? t('Start solving') : t('Train {track}', { track: t(config.label) })}<ArrowRight size={15} />
+          <Puzzle size={16} /> {track === 'mix' ? t('Start solving') : t('Train {track}', { track: t(config.label) })}
         </button>
       </section>
     })}</div>
@@ -276,7 +276,7 @@ export function PuzzleSession({ filter, record, coach, onRecord, onBack, onFinis
             {hint === 1 ? t('Look at the piece on {square}.', { square: expected.slice(0, 2) }) : t('Try {from} to {to}.', { from: expected.slice(0, 2), to: expected.slice(2, 4) })}</p>}
           <div className="actions">
             {done ? <button className="button primary" onClick={nextPuzzle}>
-              {t(filter.kind === 'lesson' && lessonSeen.length + 1 === filter.count ? 'Complete lesson' : 'Next puzzle')} <ArrowRight size={16} /></button> : <>
+              {t(filter.kind === 'lesson' && lessonSeen.length + 1 === filter.count ? 'Complete lesson' : 'Next puzzle')}</button> : <>
               {settings.training.hints && <button className="button secondary" onClick={() => setHint(Math.min(2, hint + 1))} disabled={state?.status !== 'play' || hint >= 2}>
                 <Lightbulb size={16} /> {t(hint === 0 ? 'Hint' : 'Show the move')}</button>}
               <button className="button ghost" onClick={showSolution} disabled={state?.status !== 'play'}><Eye size={16} /> {t('Solution')}</button>

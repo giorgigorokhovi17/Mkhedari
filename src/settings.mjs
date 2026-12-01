@@ -17,20 +17,20 @@ export const modes = { dark: 'Dark', light: 'Light', system: 'System' }
 // Each theme is a tinted neutral scale (hue h, chroma c) with its own default accent. The interface derives every
 // surface from these numbers in OKLCH, in both dark and light mode. Accent l is [dark mode, light mode] lightness.
 export const palettes = {
-  ember: { label: 'Ember', h: 45, c: 0.012, accent: { h: 42, c: 0.15 } },
-  ocean: { label: 'Ocean', h: 245, c: 0.022, accent: { h: 232, c: 0.13 } },
-  aurora: { label: 'Aurora', h: 175, c: 0.014, accent: { h: 172, c: 0.13 } },
-  amethyst: { label: 'Amethyst', h: 292, c: 0.022, accent: { h: 295, c: 0.13 } },
-  rose: { label: 'Rosé', h: 10, c: 0.016, accent: { h: 8, c: 0.13 } },
-  nord: { label: 'Nord', h: 250, c: 0.026, accent: { h: 220, c: 0.065 } },
-  sand: { label: 'Sand', h: 78, c: 0.014, accent: { h: 68, c: 0.11 } },
+  ember: { label: 'Ember', h: 45, c: 0.01, accent: { h: 45, c: 0.115 } },
+  ocean: { label: 'Ocean', h: 245, c: 0.016, accent: { h: 235, c: 0.095 } },
+  aurora: { label: 'Aurora', h: 175, c: 0.011, accent: { h: 170, c: 0.09 } },
+  amethyst: { label: 'Amethyst', h: 292, c: 0.014, accent: { h: 295, c: 0.09 } },
+  rose: { label: 'Rosé', h: 10, c: 0.012, accent: { h: 8, c: 0.095 } },
+  nord: { label: 'Nord', h: 252, c: 0.014, accent: { h: 232, c: 0.07 } },
+  sand: { label: 'Sand', h: 78, c: 0.01, accent: { h: 70, c: 0.085 } },
   mono: { label: 'Mono', h: 0, c: 0, accent: { h: 0, c: 0, l: [0.94, 0.22] } }
 }
 export const accents = {
   theme: { label: 'Theme colour' },
-  coral: { label: 'Coral', h: 18, c: 0.16 }, orange: { label: 'Orange', h: 52, c: 0.16 }, lime: { label: 'Lime', h: 112, c: 0.16 },
-  green: { label: 'Green', h: 158, c: 0.14 }, cyan: { label: 'Cyan', h: 225, c: 0.13 }, blue: { label: 'Blue', h: 268, c: 0.15 },
-  violet: { label: 'Violet', h: 318, c: 0.17 }, red: { label: 'Red', h: 30, c: 0.2, l: [0.7, 0.52] },
+  coral: { label: 'Coral', h: 22, c: 0.12 }, orange: { label: 'Orange', h: 58, c: 0.12 }, lime: { label: 'Lime', h: 118, c: 0.11 },
+  green: { label: 'Green', h: 158, c: 0.1 }, cyan: { label: 'Cyan', h: 220, c: 0.09 }, blue: { label: 'Blue', h: 262, c: 0.11 },
+  violet: { label: 'Violet', h: 312, c: 0.11 }, red: { label: 'Red', h: 27, c: 0.15, l: [0.72, 0.52] },
   white: { label: 'Pure white', h: 0, c: 0, l: [0.94, 0.22] }, gray: { label: 'Gray', h: 0, c: 0, l: [0.72, 0.45] }
 }
 export const accentColor = (settings, mode) => {
@@ -42,9 +42,9 @@ export const levels = { auto: 'Automatic', starter: 'Starter', beginner: 'Beginn
 export const timeControls = { auto: 'Automatic', rapid: 'Rapid', blitz: 'Blitz', bullet: 'Bullet', daily: 'Daily' }
 
 export const defaults = {
-  board: { theme: 'lavender', coordinates: 'inside', lastMove: true, legalDots: true, animation: 'normal', arrows: true, orientation: 'turn' },
+  board: { theme: 'wood', coordinates: 'inside', lastMove: true, legalDots: true, animation: 'normal', arrows: true, orientation: 'turn' },
   pieces: { set: 'cburnett' },
-  interface: { language: defaultLanguage, mode: 'dark', palette: 'amethyst', pureBlack: false, accent: 'theme', scale: 100, compact: false, reduceMotion: false, sounds: false, volume: 55 },
+  interface: { language: defaultLanguage, mode: 'dark', palette: 'nord', pureBlack: false, accent: 'theme', scale: 100, compact: false, reduceMotion: false, sounds: false, volume: 55 },
   training: { dailyGoal: null, timer: true, blitzSeconds: puzzleTracks.blitz.clock.seconds, bulletSeconds: puzzleTracks.bullet.clock.seconds,
     autoAdvance: false, hints: true, level: 'auto', timeControl: 'auto' }
 }

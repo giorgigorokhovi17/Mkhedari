@@ -2,7 +2,7 @@
    (--ah, --ac, --al) from palettes and accents in settings.mjs. Every surface is derived here, so each
    theme has a dark and a light version and pure black only changes the darkest layers. */
 :root {
-  --h: 292; --c: 0.022; --ah: 295; --ac: 0.13; --al: 0.78;
+  --h: 252; --c: 0.014; --ah: 232; --ac: 0.07; --al: 0.78;
   color-scheme: dark;
   --n: oklch(0 calc(var(--c) * 0.9) var(--h));
   --bg: oklch(0.13 calc(var(--c) * 0.6) var(--h));
@@ -21,28 +21,28 @@
   --dim: oklch(0.62 calc(var(--c) * 0.8) var(--h));
   --accent: oklch(var(--al) var(--ac) var(--ah));
   --accent-hover: oklch(calc(var(--al) + 0.05) var(--ac) var(--ah));
-  --accent-dark: oklch(0.18 calc(var(--ac) * 0.4) var(--ah));
+  --accent-dark: oklch(0.17 calc(var(--ac) * 0.3) var(--ah));
   --accent-text: oklch(0.86 calc(var(--ac) * 0.75) var(--ah));
-  --border-accent: color-mix(in srgb, var(--accent) 45%, var(--border));
+  --border-accent: color-mix(in srgb, var(--accent) 35%, var(--border));
   --focus: var(--accent);
-  --tile-neutral: oklch(0.86 0 0); --tile-green: oklch(0.74 0.09 160); --tile-amber: oklch(0.8 0.13 85); --tile-blue: oklch(0.72 0.1 250);
+  --tile-neutral: var(--muted);
   --green: oklch(0.82 0.09 165); --good-surface: color-mix(in srgb, var(--green) 14%, var(--panel)); --good-border: color-mix(in srgb, var(--green) 40%, var(--panel));
   --warning: oklch(0.86 0.11 85); --warning-surface: color-mix(in srgb, var(--warning) 14%, var(--panel));
   --error-text: oklch(0.8 0.1 10); --error-surface: color-mix(in srgb, var(--error-text) 14%, var(--panel)); --error-border: color-mix(in srgb, var(--error-text) 40%, var(--panel));
   --title-badge: #b33a3a;
-  --hero-wash: color-mix(in srgb, var(--accent) 16%, transparent); --hero-base: var(--panel);
+  --hero-wash: transparent; --hero-base: var(--panel);
   --scrollbar: oklch(0.38 var(--c) var(--h));
   --shadow: #0007; --deep-shadow: #000a; --overlay: #000000b8;
-  --ink: #221f36; --white: #fff; --mask: #000; --eval-light: #f1eef9; --eval-dark: #3a3848;
-  --square-light: #d9d3e8; --square-dark: #8179a4;
-  --square-last-light: #abcfbf; --square-last-dark: #719e8f;
-  --square-label-light: #403451; --square-label-dark: #fff;
+  --ink: #1f2024; --white: #fff; --mask: #000; --eval-light: #f1f1ef; --eval-dark: #3a3b3f;
+  --square-light: #f0d9b5; --square-dark: #a97451;
+  --square-last-light: #e9e6a1; --square-last-dark: #a9a35e;
+  --square-label-light: #4a3a2a; --square-label-dark: #fff;
   --square-label-last-light: #244436; --square-label-last-dark: #172f27;
-  --square-selected: #beb0e6; --square-outline: #493b71; --square-focus: #2f2350;
+  --square-selected: #eac27b; --square-outline: #543a20; --square-focus: #2f2350;
   --square-drop: #ffffffb0; --square-dot: #2d27477a;
   --check: #ff5a5a; --check-edge: #e5424299;
   --board-hint: #f2be3f; --board-mark: #f0a43a; --board-arrow: #7fb24f;
-  --promotion-bg: #f4f1fb; --promotion-hover: #d8cfff; --promotion-control: #e4def3;
+  --promotion-bg: #f3f2ef; --promotion-hover: #e2ded6; --promotion-control: #e8e6e1;
   --piece-ms: 200ms;
   --class-on-color: #130e17;
   --move-brilliant: #26c2a3; --move-best: #81b64c; --move-excellent: #7fb24f; --move-good: #77a58b;
@@ -73,8 +73,7 @@
   --accent-hover: oklch(calc(var(--al) - 0.06) var(--ac) var(--ah));
   --accent-dark: #fff;
   --accent-text: oklch(0.42 var(--ac) var(--ah));
-  --tile-neutral: oklch(0.45 0 0); --tile-green: oklch(0.52 0.1 160); --tile-amber: oklch(0.62 0.13 75); --tile-blue: oklch(0.5 0.12 255);
-  --green: oklch(0.45 0.1 160); --warning: oklch(0.5 0.11 70); --error-text: oklch(0.45 0.14 15);
+    --green: oklch(0.45 0.1 160); --warning: oklch(0.5 0.11 70); --error-text: oklch(0.45 0.14 15);
   --scrollbar: oklch(0.75 var(--c) var(--h));
   --shadow: #2116311f; --deep-shadow: #24163844; --overlay: #0000004d;
   --class-on-color: #fff;
@@ -84,10 +83,10 @@
 }
 /* Board themes also apply to any element with data-board-theme, so Settings can preview each one. */
 [data-board-theme] {
-  --square-texture: none; --square-label-light: #403451; --square-label-dark: #fff;
+  --square-texture: none; --square-label-light: #4a3a2a; --square-label-dark: #fff;
   --square-label-last-light: #244436; --square-label-last-dark: #172f27; --square-dot: #2d27477a;
 }
-[data-board-theme='lavender'] { --square-light: #d9d3e8; --square-dark: #8179a4; --square-last-light: #abcfbf; --square-last-dark: #719e8f; --square-selected: #beb0e6; --square-outline: #493b71; }
+[data-board-theme='lavender'] { --square-label-light: #403451; --square-light: #d9d3e8; --square-dark: #8179a4; --square-last-light: #abcfbf; --square-last-dark: #719e8f; --square-selected: #beb0e6; --square-outline: #493b71; }
 [data-board-theme='green'] { --square-light: #eeeed2; --square-dark: #769656; --square-last-light: #efec9e; --square-last-dark: #a4b659; --square-selected: #d7dd94; --square-outline: #3d552d; }
 [data-board-theme='wood'] { --square-light: #f0d9b5; --square-dark: #a97451; --square-last-light: #e9e6a1; --square-last-dark: #a9a35e; --square-selected: #eac27b; --square-outline: #543a20; }
 [data-board-theme='blue'] { --square-light: #dcebf4; --square-dark: #628aa9; --square-last-light: #b5ddd9; --square-last-dark: #6eaca4; --square-selected: #9ec7e0; --square-outline: #264c6d; }

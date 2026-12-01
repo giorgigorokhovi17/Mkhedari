@@ -154,7 +154,7 @@ button.square:focus-visible { outline-offset: -3px; outline-color: var(--square-
 .account-text strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .92rem; }
 .account-text small { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: .76rem; }
 .avatar { border-radius: 9px; object-fit: cover; flex: 0 0 auto; background: var(--surface-hover); }
-.avatar.placeholder { display: inline-grid; place-items: center; background: var(--accent); color: var(--accent-dark); font-weight: 750; }
+.avatar.placeholder { display: inline-grid; place-items: center; background: var(--surface-strong); color: var(--text); font-weight: 650; }
 .account-dialog { width: min(470px, calc(100% - 32px)); }
 .account-hero { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; }
 .account-hero .avatar { border-radius: 14px; }

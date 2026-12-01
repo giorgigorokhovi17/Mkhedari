@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { ArrowDownToLine, ArrowRight, Check, ChevronRight, Crosshair, Flame, History, Play, Search, Sparkles, Target, Trophy, X } from 'lucide-react'
+import { ArrowDownToLine, Check, ChevronRight, Crosshair, Flame, History, Play, Search, Target, Trophy, X } from 'lucide-react'
 import { Board } from './Board.jsx'
 import { endgames, lessons, topics, trainingFocus } from './study-data.mjs'
 import { phases, puzzleRecord, themes, today, trackPuzzleRecord } from './puzzle-data.mjs'
@@ -74,7 +74,7 @@ function TodayPlan({ tasks }) {
       <span className="plan-icon">{task.done ? <CircleCheck size={20} /> : <task.icon size={19} />}</span>
       <span className="plan-text"><strong>{task.title}</strong><small>{task.text}</small>
         {task.progress !== undefined && !task.done && <span className="plan-bar"><span style={{ width: task.progress * 100 + '%' }} /></span>}</span>
-      <span className="plan-action">{task.label} <ArrowRight size={14} /></span>
+      <span className="plan-action">{task.label} <ChevronRight size={15} /></span>
     </button>)}</div>
   </section>
 }
@@ -99,9 +99,8 @@ function CoachSummary({ coach, username, onboarding, onOnboarding }) {
   </section>
 }
 
-const tileTones = ['neutral', 'green', 'amber', 'blue']
-const barTones = ['neutral', 'green', 'amber', 'blue']
-const mixTones = ['neutral', 'green', 'amber', 'blue', 'muted', 'faint']
+// The mix fades from the strongest theme to the faintest; colour stays reserved for the board.
+const mixTones = ['strong', 'mid', 'soft', 'muted', 'faint', 'faint']
 
 function GoalRing({ value, done }) {
   return <span className={'goal-ring-large' + (done ? ' done' : '')} style={{ '--goal': value }} aria-hidden="true">
@@ -113,7 +112,7 @@ function HomeHero({ tasks, focus, hasGames, solvedToday, goal, onImport, onSampl
   const met = solvedToday >= goal
   return <section className="panel home-hero">
     <div className="home-hero-copy">
-      <span className="hero-chip"><Sparkles size={14} /> {t(next ? 'Up next' : 'All done for today')}</span>
+      <span className="hero-chip">{t(next ? 'Up next' : 'All done for today')}</span>
       <h2>{next ? next.title : t('Today’s plan is complete')}</h2>
       <p>{next ? next.text : focus ? t(topics[focus.theme]) : t('Import your recent Chess.com games and turn the positions that cost you into short, repeatable drills.')}</p>
       <div className="actions">
@@ -132,10 +131,9 @@ function HomeHero({ tasks, focus, hasGames, solvedToday, goal, onImport, onSampl
   </section>
 }
 
-function Tile({ tone, icon: Icon, label, value, note }) {
-  return <div className={'panel stat-tile ' + tone}>
-    <span className="tile-icon"><Icon size={17} /></span>
-    <span className="tile-label">{label}</span>
+function Tile({ icon: Icon, label, value, note }) {
+  return <div className="panel stat-tile">
+    <span className="tile-label"><Icon size={15} aria-hidden="true" /> {label}</span>
     <strong>{value}</strong>
     {note && <small>{note}</small>}
   </div>
@@ -154,11 +152,11 @@ function TrainingChart({ days }) {
       <Segmented value={range} onChange={setRange} label={t('Chart range')}
         options={[['days', t('7 days')], ['weeks', t('8 weeks')]]} /></div>
     <div className="bar-chart" role="img" aria-label={subtitle}>
-      {bars.map((bar, index) => {
+      {bars.map(bar => {
         const label = range === 'days' ? formatDate(bar.time, { weekday: 'short' }) : formatDate(bar.time, { month: 'short', day: 'numeric' })
         return <div key={bar.time} className={'bar-column' + (bar.current ? ' current' : '')} title={label + ': ' + tn(bar.n, '{n} puzzle', '{n} puzzles')}>
           <span className="bar-value">{bar.n || ''}</span>
-          <span className={'bar ' + (bar.current ? 'today' : barTones[index % barTones.length]) + (bar.n ? '' : ' no-data')}
+          <span className={'bar' + (bar.current ? ' today' : '') + (bar.n ? '' : ' no-data')}
             style={{ height: bar.n ? Math.max(6, bar.n / max * 100) + '%' : undefined }} />
           <span className="bar-label">{label}</span>
         </div>
@@ -179,7 +177,7 @@ function MixPanel({ drills, puzzleThemes, onStats }) {
     <div className="section-head"><div><h2>{t(fromGames ? 'Your mistake mix' : 'Your puzzle mix')}</h2>
       <small className="muted">{fromGames ? tn(mix.total, '{n} position from analyzed games', '{n} positions from analyzed games')
         : tn(mix.total, '{n} puzzle theme tried', '{n} puzzle themes tried')}</small></div>
-      <button className="button ghost" onClick={onStats}>{t('Stats')} <ArrowRight size={15} /></button></div>
+      <button className="button ghost" onClick={onStats}>{t('Stats')}</button></div>
     {mix.items.length ? <>
       <div className="mix-strip" aria-hidden="true">{mix.items.map((item, index) =>
         <span key={item.key} className={'tone-' + mixTones[index]} style={{ flexGrow: item.share }} />)}</div>
@@ -218,13 +216,13 @@ export function Overview({ games, reports, drills, due, username, account, puzzl
       <HomeHero tasks={tasks} focus={focus} hasGames={imported.length > 0} solvedToday={week.at(-1).n} goal={goal}
         onImport={onImport} onSample={onSample} onPractice={onPractice} />
       <div className="tile-grid">
-        <Tile tone={tileTones[0]} icon={Trophy} label={t('Puzzle rating')} value={stats.rating}
+        <Tile icon={Trophy} label={t('Puzzle rating')} value={stats.rating}
           note={tn(stats.solved, '{n} puzzle solved', '{n} puzzles solved')} />
-        <Tile tone={tileTones[1]} icon={CircleCheck} label={t('Solved this week')} value={week.reduce((sum, day) => sum + day.ok, 0)}
+        <Tile icon={CircleCheck} label={t('Solved this week')} value={week.reduce((sum, day) => sum + day.ok, 0)}
           note={tn(week.reduce((sum, day) => sum + day.n, 0), '{n} attempt', '{n} attempts')} />
-        <Tile tone={tileTones[2]} icon={Target} label={t('Drills due')} value={due}
+        <Tile icon={Target} label={t('Drills due')} value={due}
           note={tn(drills.length, '{n} saved position', '{n} saved positions')} />
-        <Tile tone={tileTones[3]} icon={Flame} label={t('Current streak')} value={tn(streak.current, '{n} day', '{n} days')}
+        <Tile icon={Flame} label={t('Current streak')} value={tn(streak.current, '{n} day', '{n} days')}
           note={t('best {n}', { n: streak.best })} />
       </div>
     </div>
@@ -239,7 +237,7 @@ export function Overview({ games, reports, drills, due, username, account, puzzl
 
 export function Empty({ icon: Icon, title, text, action, onAction, children }) {
   return <div className="panel empty"><span className="stat-icon"><Icon size={23} /></span><h2>{title}</h2><p>{text}</p>
-    <div className="actions"><button className="button primary" onClick={onAction}>{action} <ArrowRight size={16} /></button>{children}</div></div>
+    <div className="actions"><button className="button primary" onClick={onAction}>{action}</button>{children}</div></div>
 }
 
 export function ImportDialog({ username, onImport, onClose }) {
@@ -273,7 +271,7 @@ export function ImportDialog({ username, onImport, onClose }) {
       {error && <p className="error" role="alert">{error}</p>}
       <p className="fair-note"><ShieldCheck size={14} /> {t('Mkhedari reads your public profile, stats, and finished games without signing in.')}</p>
       <button className="button primary" type="submit" disabled={busy || !name.trim()}>
-        {busy ? <><span className="spinner" /> {t('Importing…')}</> : <>{t('Import games')} <ArrowRight size={16} /></>}
+        {busy ? <><span className="spinner" /> {t('Importing…')}</> : <>{t('Import games')}</>}
       </button>
     </form>
   </dialog>

@@ -1,7 +1,7 @@
 import React from 'react'
 import { AlertTriangle, Check, Circle, X } from 'lucide-react'
 import { t } from './i18n.mjs'
-import { explainMove } from './explain.mjs'
+import { explainMove, headline } from './explain.mjs'
 
 const icons = { good: Check, bad: X, warn: AlertTriangle, info: Circle }
 
@@ -30,4 +30,9 @@ export function moveSection(fen, move, title = '{move}', options) {
   } catch {
     return null
   }
+}
+
+export function shortMoveIdea(move) {
+  const [idea] = headline(move.before, move.lan, 1)
+  return idea ? t(idea.text, idea.vars) : ''
 }

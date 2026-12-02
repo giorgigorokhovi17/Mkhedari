@@ -12,7 +12,7 @@ import { lessonPuzzles, starterLessons } from './starter.mjs'
 import { LibraryIndex, OpeningCards, OpeningCourse, OpeningLesson, openingChapterTitle, useOpeningCatalog, YourOpenings } from './OpeningLibrary.jsx'
 import { continuations, openingRecord } from './opening-library.mjs'
 import { gameOpeningFamily, guidedOpenings, openingChapters, openingLesson, openingSide, recommendedOpenings } from './opening-courses.mjs'
-import { Explanation, moveSection } from './Explanation.jsx'
+import { Explanation, moveSection, shortMoveIdea } from './Explanation.jsx'
 import { headline, reviewSections } from './explain.mjs'
 
 function scoreLabel(score, color) {
@@ -540,7 +540,7 @@ export function Openings({ coach, complete, initialLesson, games = [], onComplet
   </>
   if (view === 'mine') return <>
     <PageTitle title={t('Openings')} subtitle={t('How you score with each opening in your imported games.')}>{tabs}</PageTitle>
-    <YourOpenings record={record} onImport={onImport} onFamily={(name, side) => openCourse(name, null, side)} />
+    <YourOpenings catalog={catalog} record={record} onImport={onImport} onFamily={(name, side) => openCourse(name, null, side)} />
   </>
 
   return <>
@@ -693,7 +693,7 @@ export function GuidedLine({ lesson, backLabel, onBack, onComplete, onNext }) {
     })]
   }, [lesson])
   const [ply, setPly] = useState(first)
-  const [flash, setFlash] = useState('')
+  const [feedback, setFeedback] = useState(null)
   const [replying, setReplying] = useState(false)
   const [reveal, setReveal] = useState(false)
   const replyTimer = useRef(null)
@@ -702,22 +702,27 @@ export function GuidedLine({ lesson, backLabel, onBack, onComplete, onNext }) {
   const last = frames[ply].move
   const nextMove = !done && !replying ? frames[ply + 1].move : null
   // Explain the latest moves on the board: your move and the reply to it.
-  const recent = ply >= 1 ? (ply >= 2 && frames[ply].move.color !== side && frames[ply - 1].move.color === side ? [ply - 1, ply] : [ply]) : []
+  const recent = !lesson.course && ply >= 1
+    ? (ply >= 2 && frames[ply].move.color !== side && frames[ply - 1].move.color === side ? [ply - 1, ply] : [ply]) : []
   const label = move => (move.color === 'w' ? move.before.split(' ')[5] + '. ' : move.before.split(' ')[5] + '… ') + move.san
   const explained = recent.map(index => moveSection(frames[index - 1].fen, frames[index].move.lan,
     frames[index].move.color === side ? 'Your move {move}' : 'Opponent’s move {move}', { san: label(frames[index].move), sound: true }))
+  const hint = nextMove && (t(lesson.notes[ply]) || (lesson.course && shortMoveIdea(nextMove)))
 
   function play(move) {
     if (move.lan !== frames[ply + 1].move.lan) {
       if (lesson.fen && new Chess(move.after).isStalemate()) {
-        setFlash(t('That is stalemate. Black’s king has no legal move and is out of check.'))
+        setFeedback({ text: t('That is stalemate. Black’s king has no legal move and is out of check.') })
       } else {
-        setFlash(t('Try the move that follows this lesson’s plan.'))
+        setFeedback({ text: t('Try the move that follows this lesson’s plan.') })
       }
       return
     }
     const next = Math.min(ply + 2, lesson.moves.length)
-    setFlash(next > ply + 1 ? t('Correct. You played {move} and your opponent replied {reply}.', { move: move.san, reply: lesson.moves[ply + 1] }) : t('Correct. You played {move}.', { move: move.san }))
+    const text = lesson.course ? t('Good move!') : next > ply + 1
+      ? t('Correct. You played {move} and your opponent replied {reply}.', { move: move.san, reply: lesson.moves[ply + 1] })
+      : t('Correct. You played {move}.', { move: move.san })
+    setFeedback({ text, correct: true })
     setReveal(false)
     setPly(ply + 1)
     if (next === ply + 1) {
@@ -745,12 +750,16 @@ export function GuidedLine({ lesson, backLabel, onBack, onComplete, onNext }) {
             ? lesson.eco + ' · ' + Math.min(Math.floor(ply / 2) + 1, Math.ceil(lesson.moves.length / 2)) + ' / ' + Math.ceil(lesson.moves.length / 2)
             : t(lesson.category)}</div>
           <h2>{t(done ? 'Lesson complete' : frames[ply].fen.split(' ')[1] === 'w' ? 'White to move' : 'Black to move')}</h2>
-          {flash && <p className="feedback" role="status">{flash}</p>}
-          {done && <p>{t(lesson.summary || (onNext ? 'Try the line again or continue to the next lesson.' : 'Try the line again from the start, or pick another opening.'))}</p>}
-          {nextMove && <p>{t(lesson.notes[ply] || 'Recall the next move for this variation.')}</p>}
-          {nextMove && ply >= lesson.namedPlies && <small className="muted">{t('Example continuation')}</small>}
-          {reveal && nextMove && <p className="hint"><Lightbulb size={17} /> {t('Play {move}.', { move: nextMove.san })}</p>}
-          {reveal && nextMove && lesson.course && <Explanation sections={[moveSection(frames[ply].fen, nextMove.lan, '{move}', { san: label(nextMove) })]} />}
+          {feedback && <p className={'feedback' + (lesson.course && feedback.correct ? ' success' : '')} role="status">{feedback.text}</p>}
+          {done && (lesson.summary || !lesson.course) && <p>{t(lesson.summary || 'Try the line again from the start, or pick another opening.')}</p>}
+          {nextMove && (lesson.course ? <div className="opening-next-move">
+            <h3>{t('Next move')}</h3>
+            {hint && <p>{hint}</p>}
+            {reveal && <strong>{t('Play {move}.', { move: nextMove.san })}</strong>}
+          </div> : <>
+            {hint && <p>{hint}</p>}
+            {reveal && <p className="hint"><Lightbulb size={17} /> {t('Play {move}.', { move: nextMove.san })}</p>}
+          </>)}
           <Explanation sections={explained} />
           <div className="actions">
             {done && onNext && <button className="button primary" onClick={onNext}>{t('Next lesson')} <ChevronRight size={16} /></button>}
@@ -759,13 +768,16 @@ export function GuidedLine({ lesson, backLabel, onBack, onComplete, onNext }) {
               clearTimeout(replyTimer.current)
               setReplying(false)
               setPly(first)
-              setFlash('')
+              setFeedback(null)
               setReveal(false)
             }}><RotateCcw size={16} /> {t('Restart')}</button>
           </div>
         </section>
-        <section className="panel section-panel line-static"><small>{t('Moves played')}</small>
-          <strong>{lesson.moves.slice(0, ply).join(' ') || t('Starting position')}</strong></section>
+        {lesson.course ? <details className="panel opening-history">
+          <summary>{t('Moves played')}</summary>
+          <p>{lesson.moves.slice(0, ply).join(' ') || t('Starting position')}</p>
+        </details> : <section className="panel section-panel line-static"><small>{t('Moves played')}</small>
+          <strong>{lesson.moves.slice(0, ply).join(' ') || t('Starting position')}</strong></section>}
       </div>
     </div>
   </>

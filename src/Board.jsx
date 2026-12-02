@@ -60,6 +60,23 @@ function arrowShape(from, to, orientation) {
   return { points: points.map(point => point.join(',')).join(' '), transform: 'translate(' + x1 + ' ' + y1 + ') rotate(' + angle + ')' }
 }
 
+export function MiniBoard({ fen, move, orientation = 'w' }) {
+  const { pieces, board } = usePreferences()
+  const position = useMemo(() => new Chess(fen).board().flat().filter(Boolean), [fen])
+  const cell = square => {
+    const { x, y } = squareXY(square, orientation)
+    return { gridColumn: x + 1, gridRow: y + 1 }
+  }
+  return <span className="board-thumbnail" aria-hidden="true">
+    {board.lastMove && move && [move.from, move.to].map(square => {
+      const { x, y } = squareXY(square, orientation)
+      return <span key={square} className={'square last ' + ((x + y) % 2 ? 'dark' : 'light')} style={cell(square)} />
+    })}
+    {position.map(piece => <img key={piece.square} style={cell(piece.square)} src={pieceImage(piece, pieces.set)}
+      alt="" loading="lazy" draggable="false" />)}
+  </span>
+}
+
 export function Board({ fen, orientation = 'w', last = [], onMove, label = 'Chessboard', arrows = [], badge = null, highlights = [], targets = [] }) {
   const preferences = usePreferences()
   const options = preferences.board

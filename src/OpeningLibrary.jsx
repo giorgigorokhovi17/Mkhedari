@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Play, Search, X } from 'lucide-react'
-import { Board } from './Board.jsx'
+import { Board, MiniBoard } from './Board.jsx'
 import { outcomeName, PageTitle, Segmented, versus } from './Overview.jsx'
 import { formatDate, locale, t, tn } from './i18n.mjs'
-import { Explanation, moveSection } from './Explanation.jsx'
+import { shortMoveIdea } from './Explanation.jsx'
 import { continuations, firstMoveOf, openingFamilies, parentLine, parseOpenings, scoreOf, searchOpenings } from './opening-library.mjs'
 import { openingLessonId, withOpeningBranches } from './opening-courses.mjs'
 
@@ -34,6 +34,37 @@ export function numberedOpeningMoves(moves) {
   return moves.map((san, index) => index % 2 === 0 ? (index / 2 + 1) + '. ' + san : san).join(' ')
 }
 
+function openingFrames(moves) {
+  const chess = new Chess()
+  return [{ fen: chess.fen() }, ...moves.map(san => {
+    const move = chess.move(san)
+    return { fen: move.after, move }
+  })]
+}
+
+function frameLabel(move, ply) {
+  if (!move) return t('Starting position')
+  return Math.ceil(ply / 2) + (move.color === 'w' ? '. ' : '… ') + move.san
+}
+
+function OpeningPreviewCard({ line, side, onOpen, children }) {
+  const frames = useMemo(() => openingFrames(line.moves), [line.moves])
+  const [ply, setPly] = useState(line.namedPlies ?? line.moves.length)
+  const { fen, move } = frames[ply]
+  return <article className="panel opening-preview-card">
+    <button type="button" className="opening-card-link" onClick={onOpen}>
+      <MiniBoard fen={fen} move={move} orientation={side} />
+      <span className="opening-card-copy">{children}</span>
+    </button>
+    <div className="opening-preview-controls">
+      <button type="button" className="title-icon" onClick={() => setPly(0)} disabled={ply === 0} aria-label={t('First move')} title={t('First move')}><ChevronsLeft size={16} /></button>
+      <button type="button" className="title-icon" onClick={() => setPly(ply - 1)} disabled={ply === 0} aria-label={t('Previous move')} title={t('Previous move')}><ChevronLeft size={16} /></button>
+      <span className="opening-preview-move" aria-live="polite">{frameLabel(move, ply)}</span>
+      <button type="button" className="title-icon" onClick={() => setPly(ply + 1)} disabled={ply === frames.length - 1} aria-label={t('Next move')} title={t('Next move')}><ChevronRight size={16} /></button>
+    </div>
+  </article>
+}
+
 function entryName(entry) {
   return entry.guided ? t(entry.name) : t(entry.variation || 'Main line')
 }
@@ -57,12 +88,12 @@ const firstMoveOptions = () => [['all', t('All')], ['e4', '1.e4'], ['d4', '1.d4'
 export function OpeningCards({ families, record, onOpen }) {
   return <div className="family-grid">{families.map(family => {
     const mine = record.families.get(family.name)
-    return <button key={family.name} className="panel family-card" onClick={() => onOpen(family.name)}>
+    return <OpeningPreviewCard key={family.name} line={family.root} onOpen={() => onOpen(family.name)}>
       <strong>{t(family.name)}</strong>
       <small>{family.eco} · {tn(family.lineCount, '{n} line', '{n} lines')}</small>
       <span className="family-moves">{numberedOpeningMoves(family.root.moves)}</span>
-      {mine && <small className="family-mine">{tn(mine.all.played, 'You played it once', 'You played it {n} times')} · {t('score {n}%', { n: scoreOf(mine.all) })}</small>}
-    </button>
+      {mine && <small>{tn(mine.all.played, 'You played it once', 'You played it {n} times')} · {t('score {n}%', { n: scoreOf(mine.all) })}</small>}
+    </OpeningPreviewCard>
   })}</div>
 }
 
@@ -99,10 +130,10 @@ export function LibraryIndex({ catalog, recommended, record, state, setState, on
       </label>
       <Segmented value={first} onChange={value => update({ first: value })} label={t('First move')} options={firstMoveOptions()} />
     </div>
-    {results ? <section className="panel line-list">
+    {results ? <section>
       {results.length ? <>
-        {results.slice(0, limit).map(line => <LineRow key={line.id} entry={line} subtitle={t(line.family) + ' · ' + numberedOpeningMoves(line.moves)}
-          played={record.lines.get(line.name)} onOpen={() => onOpen(line.family, line.id)} />)}
+        <div className="family-grid">{results.slice(0, limit).map(line => <LineCard key={line.id} entry={line}
+          familyName={t(line.family)} played={record.lines.get(line.name)} onOpen={() => onOpen(line.family, line.id)} />)}</div>
         {results.length > limit && <div className="library-more"><button className="button secondary"
           onClick={() => setState({ ...state, limit: limit + 60 })}>{t('Show more results')} · {limit} / {results.length}</button></div>}
       </> : <p className="muted list-more">{t('No opening matches your search.')}</p>}
@@ -119,16 +150,16 @@ export function LibraryIndex({ catalog, recommended, record, state, setState, on
   </>
 }
 
-function LineRow({ entry, subtitle, played, practiced, legacy, onOpen }) {
-  return <button className="line-row" onClick={onOpen}>
-    <span className="line-eco">{entry.eco}</span>
-    <span className="line-name"><strong>{entryName(entry)}</strong>
-      <small>{subtitle || numberedOpeningMoves(entry.moves.slice(0, entry.namedPlies ?? entry.moves.length))}</small></span>
+function LineCard({ entry, familyName, side, played, practiced, legacy, onOpen }) {
+  const moves = numberedOpeningMoves(entry.moves.slice(0, entry.namedPlies ?? entry.moves.length))
+  return <OpeningPreviewCard line={entry} side={side} onOpen={onOpen}>
+    <small>{entry.eco}</small>
+    <strong>{entryName(entry)}</strong>
+    <span className="family-moves">{familyName ? familyName + ' · ' : ''}{moves}</span>
     {practiced && <span className="line-completed"><Check size={15} aria-hidden="true" /> {t('Completed')}</span>}
-    {legacy && !practiced && <small className="line-played">{t('Practiced')}</small>}
-    {played?.played > 0 && <span className="line-played">{tn(played.played, '{n} game', '{n} games')}</span>}
-    <ChevronRight className="line-arrow" size={16} aria-hidden="true" />
-  </button>
+    {legacy && !practiced && <small>{t('Practiced')}</small>}
+    {played?.played > 0 && <small>{tn(played.played, '{n} game', '{n} games')}</small>}
+  </OpeningPreviewCard>
 }
 
 export function OpeningSidePicker({ side, onChange }) {
@@ -167,8 +198,8 @@ export function OpeningCourse({ family, chapters, chapterId, onChapter, side, on
             <small>{chapter.entries.filter(isComplete).length} / {chapter.entries.length}</small>
             <ChevronDown className="chapter-chevron" size={17} aria-hidden="true" />
           </button></h3>
-          {opened && <div className="line-list">{chapter.entries.map(entry => <LineRow key={entry.id} entry={entry}
-            subtitle={entry.guided ? t(entry.description) : undefined} played={record.lines.get(entry.name)}
+          {opened && <div className="family-grid chapter-previews">{chapter.entries.map(entry => <LineCard key={entry.id} entry={entry}
+            side={side} played={record.lines.get(entry.name)}
             practiced={isComplete(entry)} legacy={completed['line:' + entry.id]} onOpen={() => onOpen(entry.id)} />)}</div>}
         </section>
       })}
@@ -181,10 +212,7 @@ export function OpeningCourse({ family, chapters, chapterId, onChapter, side, on
 }
 
 export function OpeningLesson({ entry, side, onSide, completed, catalog, record, games, onPractice, onGame, onRelated, onNext }) {
-  const frames = useMemo(() => {
-    const chess = new Chess()
-    return [{ fen: chess.fen() }, ...entry.moves.map(san => { const move = chess.move(san); return { fen: chess.fen(), move } })]
-  }, [entry])
+  const frames = useMemo(() => openingFrames(entry.moves), [entry.moves])
   const namedPlies = entry.namedPlies ?? entry.moves.length
   const hasExample = namedPlies < entry.moves.length
   const [ply, setPly] = useState(namedPlies)
@@ -215,7 +243,7 @@ export function OpeningLesson({ entry, side, onSide, completed, catalog, record,
     <div className="study-side">
       <Board fen={frame.fen} orientation={side} last={frame.move ? [frame.move.from, frame.move.to] : []} label="Opening line chessboard" />
       <div className="panel replay-controls">
-        <span className="muted">{frame.move ? (frame.move.color === 'w' ? Math.ceil(ply / 2) + '. ' : Math.ceil(ply / 2) + '… ') + frame.move.san : t('Starting position')}</span>
+        <span className="muted">{frameLabel(frame.move, ply)}</span>
         <div className="replay-buttons">
           <button className="title-icon" onClick={() => setPly(0)} disabled={!ply} aria-label={t('First move')}><ChevronsLeft size={18} /></button>
           <button className="title-icon" onClick={() => setPly(ply - 1)} disabled={!ply} aria-label={t('Previous move')}><ChevronLeft size={18} /></button>
@@ -236,16 +264,16 @@ export function OpeningLesson({ entry, side, onSide, completed, catalog, record,
         <h2>{t('Moves')}</h2>
         {moveList(0, namedPlies)}
         {hasExample && <><h3>{t('Example continuation')}</h3>{moveList(namedPlies, entry.moves.length)}</>}
-        {frame.move ? <Explanation sections={[moveSection(frames[ply - 1].fen, frame.move.lan, '{move}', { san: frame.move.san, sound: true })]} />
-          : <p className="muted">{t('Step through the moves to see what each one does.')}</p>}
+        {frame.move && <p className="opening-replay-idea"><strong>{frame.move.san}</strong> {shortMoveIdea(frame.move)}</p>}
       </section>
-      {(parent || next.length > 0) && <section className="panel line-list compact">
-        {parent && <><h3 className="list-heading">{t('Continues from')}</h3>
-          <LineRow entry={parent} subtitle={t(parent.family) + ' · ' + numberedOpeningMoves(parent.moves)}
-            played={record.lines.get(parent.name)} onOpen={() => onRelated(parent)} /></>}
-        {next.length > 0 && <><h3 className="list-heading">{t('Continuations')}</h3>
-          {next.map(item => <LineRow key={item.id} entry={item} subtitle={t(item.family) + ' · ' + numberedOpeningMoves(item.moves)}
-            played={record.lines.get(item.name)} onOpen={() => onRelated(item)} />)}</>}
+      {parent && <section className="opening-related">
+        <h3>{t('Continues from')}</h3>
+        <LineCard entry={parent} familyName={t(parent.family)} side={side} played={record.lines.get(parent.name)} onOpen={() => onRelated(parent)} />
+      </section>}
+      {next.length > 0 && <section className="opening-related">
+        <h3>{t('Continuations')}</h3>
+        <div className="family-grid">{next.map(item => <LineCard key={item.id} entry={item} familyName={t(item.family)} side={side}
+          played={record.lines.get(item.name)} onOpen={() => onRelated(item)} />)}</div>
       </section>}
       {mine.length > 0 && <section className="panel line-list compact">
         <h3 className="list-heading">{t('Your games with this line')}</h3>
@@ -259,7 +287,7 @@ export function OpeningLesson({ entry, side, onSide, completed, catalog, record,
   </div>
 }
 
-export function YourOpenings({ record, onFamily, onImport }) {
+export function YourOpenings({ catalog, record, onFamily, onImport }) {
   if (!record.list.length) return <section className="panel empty">
     <h2>{t('No imported games yet')}</h2>
     <p>{t('Import games to see which openings you play and how you score with them.')}</p>
@@ -267,12 +295,19 @@ export function YourOpenings({ record, onFamily, onImport }) {
   </section>
   return <div className="stats-columns your-openings">{['w', 'b'].map(color => {
     const rows = record.list.filter(family => family[color].played).sort((a, b) => b[color].played - a[color].played)
-    return <section key={color} className="panel line-list">
-      <h3 className="list-heading">{t(color === 'w' ? 'As White' : 'As Black')}</h3>
-      {rows.length ? rows.map(family => <button key={family.name} className="line-row" onClick={() => onFamily(family.name, color)}>
-        <span className="line-name"><strong>{t(family.name)}</strong><small>{tn(family[color].played, '{n} game', '{n} games')}</small></span>
-        <Record record={family[color]} />
-      </button>) : <p className="muted list-more">{t('No games with this colour yet.')}</p>}
+    return <section key={color}>
+      <h3 className="section-title">{t(color === 'w' ? 'As White' : 'As Black')}</h3>
+      {rows.length ? <div className="family-grid">{rows.map(family => {
+        const root = catalog?.families.find(item => item.name === family.name)?.root
+        const onOpen = () => onFamily(family.name, color)
+        const count = tn(family[color].played, '{n} game', '{n} games')
+        return root ? <OpeningPreviewCard key={family.name} line={root} side={color} onOpen={onOpen}>
+          <strong>{t(family.name)}</strong><small>{count}</small><Record record={family[color]} />
+        </OpeningPreviewCard> : <button key={family.name} className="panel line-row" onClick={onOpen}>
+          <span className="line-name"><strong>{t(family.name)}</strong><small>{count}</small></span>
+          <Record record={family[color]} />
+        </button>
+      })}</div> : <p className="muted">{t('No games with this colour yet.')}</p>}
     </section>
   })}</div>
 }

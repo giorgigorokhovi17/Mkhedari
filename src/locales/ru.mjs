@@ -175,6 +175,7 @@ const strings = {
   'Try the line again from the start, or pick another opening.': 'Повторите вариант с начала или выберите другой дебют.',
   'Play {move}.': 'Сыграйте {move}.', 'Hide move': 'Скрыть ход', 'Show move': 'Показать ход', 'Restart': 'Заново',
   'Moves played': 'Сыгранные ходы', 'Starting position': 'Начальная позиция',
+  'Good move!': 'Хороший ход!',
 
   // Puzzles
   'Rated training': 'Рейтинговая тренировка', '{track} training': '{track}: тренировка', 'Practice: {lesson}': 'Тренировка: {lesson}',

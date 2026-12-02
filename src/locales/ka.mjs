@@ -170,6 +170,7 @@ const strings = {
   'Try the line again from the start, or pick another opening.': 'გაიმეორე ვარიანტი თავიდან ან აირჩიე სხვა დებიუტი.',
   'Play {move}.': 'ითამაშე {move}.', 'Hide move': 'სვლის დამალვა', 'Show move': 'სვლის ჩვენება', 'Restart': 'თავიდან',
   'Moves played': 'ნათამაშები სვლები', 'Starting position': 'საწყისი პოზიცია',
+  'Good move!': 'კარგი სვლაა!',
 
   // Puzzles
   'Rated training': 'სარეიტინგო ვარჯიში', '{track} training': '{track}: ვარჯიში', 'Practice: {lesson}': 'ვარჯიში: {lesson}',

@@ -49,6 +49,24 @@ try {
   await page.getByRole('button', { name: 'Openings', exact: true }).click()
   await expect(page.getByRole('radio', { name: 'Library' })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByRole('heading', { name: 'Recommended for you' })).toBeVisible()
+  const italianCard = page.locator('.opening-preview-card').filter({ has: page.getByRole('button', { name: /^Italian Game/ }) })
+  const thumbnail = italianCard.locator('.board-thumbnail')
+  const whitePawns = () => thumbnail.locator('img[src$="/wP.svg"]').evaluateAll(images =>
+    images.map(image => [image.style.gridColumn, image.style.gridRow]))
+  await expect(italianCard.locator('.opening-preview-move')).toHaveText('3. Bc4')
+  await expect(thumbnail.locator('img').first()).toHaveJSProperty('complete', true)
+  await expect(thumbnail.locator('img')).toHaveCount(32)
+  const { width, height } = await thumbnail.boundingBox()
+  assert.ok(Math.abs(width - height) < 1, 'The preview board should be square')
+  await italianCard.getByRole('button', { name: 'First move' }).click()
+  const initialPawns = await whitePawns()
+  await italianCard.getByRole('button', { name: 'Next move' }).click()
+  await expect(italianCard.locator('.opening-preview-move')).toHaveText('1. e4')
+  assert.notDeepEqual(await whitePawns(), initialPawns)
+  await italianCard.getByRole('button', { name: 'Previous move' }).click()
+  await expect(italianCard.locator('.opening-preview-move')).toHaveText('Starting position')
+  assert.deepEqual(await whitePawns(), initialPawns)
+  await expect(page.getByRole('radio', { name: 'Library' })).toHaveAttribute('aria-checked', 'true')
   await page.screenshot({ path: 'test-results/opening-library.png' })
   await page.getByRole('button', { name: /^Queen's Gambit .*275 lines/ }).click()
   await expect(page.getByRole('button', { name: /^Queen's Gambit Accepted · Opening setup/ })).toBeVisible()
@@ -63,10 +81,17 @@ try {
   await page.getByRole('button', { name: /^Evans Gambit/ }).click()
   await page.screenshot({ path: 'test-results/opening-course.png' })
   const evansMoves = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4'
-  await page.getByRole('button', { name: 'C51 Evans Gambit ' + evansMoves, exact: true }).click()
+  const evansCard = page.locator('.opening-preview-card').filter({
+    has: page.getByRole('button', { name: 'C51 Evans Gambit ' + evansMoves, exact: true })
+  })
+  await expect(evansCard.locator('.board-thumbnail')).toBeVisible()
+  await evansCard.getByRole('button', { name: 'Next move' }).click()
+  await expect(evansCard.locator('.opening-preview-move')).toHaveText('4… Bxb4')
+  await evansCard.getByRole('button', { name: 'C51 Evans Gambit ' + evansMoves, exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Example continuation' })).toBeVisible()
-  await page.getByRole('button', { name: 'Last move' }).click()
-  await expect(page.getByRole('button', { name: 'Next move' })).toBeDisabled()
+  const replay = page.locator('.replay-controls')
+  await replay.getByRole('button', { name: 'Last move' }).click()
+  await expect(replay.getByRole('button', { name: 'Next move' })).toBeDisabled()
   await page.screenshot({ path: 'test-results/opening-lesson.png' })
   await page.getByRole('button', { name: 'Practice as Black' }).click()
   const lessonBoard = page.locator('.board[aria-label="Opening lesson chessboard"]')
@@ -78,6 +103,17 @@ try {
     if (move.color !== 'b') continue
     for (const square of [move.from, move.to]) {
       await lessonBoard.getByRole('button', { name: new RegExp('^' + square + '( |$)') }).click()
+    }
+    if (move.san === 'e5') {
+      await expect(page.locator('.lesson-panel [role="status"]')).toHaveText('Good move!')
+      await expect(page.getByRole('heading', { name: 'Next move', exact: true })).toBeVisible()
+      await expect(page.locator('.opening-next-move p')).not.toBeEmpty()
+      await expect(page.locator('.lesson-panel .explanation')).toHaveCount(0)
+      await expect(page.locator('.opening-history')).not.toHaveAttribute('open')
+      await page.getByRole('button', { name: 'Show move', exact: true }).click()
+      await expect(page.locator('.opening-next-move strong')).toHaveText('Play Nc6.')
+      await page.getByRole('button', { name: 'Hide move', exact: true }).click()
+      await page.screenshot({ path: 'test-results/opening-practice.png' })
     }
   }
   await expect(page.getByRole('heading', { name: 'Lesson complete' })).toBeVisible()

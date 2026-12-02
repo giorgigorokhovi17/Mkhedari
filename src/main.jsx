@@ -454,7 +454,7 @@ function App() {
             onRecord={recordPuzzleResult} onBack={() => puzzleFilter.kind === 'lesson' ? openLesson('openings', 'learn') : setPuzzleFilter(null)}
             onFinishLesson={() => { completeLesson(puzzleFilter.value); openLesson('openings', 'learn') }} />
           : <PuzzleHome record={study.puzzles} coach={coach} onStart={setPuzzleFilter} />)}
-        {tab === 'openings' && <Openings key={study.username + trainingRoute} coach={coach} initialLesson={trainingRoute} complete={study.completed} onComplete={completeLesson} games={study.games}
+        {tab === 'openings' && <Openings key={study.username + trainingRoute} coach={coach} initialLesson={trainingRoute} complete={study.completed} onComplete={completeLesson} games={study.games} workspaceRef={workspace}
           onGame={openGame} onImport={() => setShowImport(true)}
           onPuzzles={() => openPuzzles({ kind: 'phase', value: 'opening' })} onLearningPuzzles={openPuzzles} />}
         {tab === 'endgames' && <Endgames key={study.username + trainingRoute} coach={coach} initialLesson={trainingRoute} complete={study.completed} onComplete={completeLesson}

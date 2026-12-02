@@ -97,6 +97,7 @@ export const externalKeys = [
   'Win', 'Loss', 'Draw', 'Study example', 'white', 'black', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king', 'target',
   'Chessboard', 'Game position', 'Practice chessboard', 'Puzzle chessboard', 'Learn chess board', 'Endgame lesson chessboard',
   'Opening lesson chessboard', 'Opening line chessboard', 'Opponent’s move {move}', 'Settings preview chessboard', 'Piece set preview chessboard',
+  'Opening setup', 'Other variations', 'Two Knights Defense', 'Evans Gambit', 'Giuoco Piano', 'Giuoco Pianissimo', 'Scotch Gambit',
   'Brilliant', 'Best', 'Excellent', 'Good', 'Book', 'Forced', 'Inaccuracy', 'Mistake', 'Miss', 'Blunder',
   '{move} is brilliant', '{move} is best', '{move} is excellent', '{move} is good', '{move} is a book move', '{move} is forced',
   '{move} is an inaccuracy', '{move} is a mistake', '{move} is a missed chance', '{move} is a blunder',

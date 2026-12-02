@@ -267,6 +267,9 @@ h1 { font-size: clamp(1.6rem, 2.2vw, 1.95rem); font-weight: 650; letter-spacing:
 .library-search:focus-within { border-color: var(--border-accent); color: var(--text); }
 .library-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: .92rem; }
 .library-search input::-webkit-search-cancel-button { display: none; }
+.library-sort { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; }
+.library-sort select { min-height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: var(--panel); }
+.library-more { display: flex; justify-content: center; padding: 10px; }
 .family-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .family-card { display: grid; gap: 4px; align-content: start; padding: 14px 16px; color: var(--text); text-align: left; transition: border-color 150ms, background 150ms; }
 .family-card:hover { border-color: var(--border-strong); background: var(--surface); }
@@ -274,6 +277,30 @@ h1 { font-size: clamp(1.6rem, 2.2vw, 1.95rem); font-weight: 650; letter-spacing:
 .family-card small { color: var(--muted); font-size: .82rem; }
 .family-moves { color: var(--dim); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .family-card .family-mine { margin-top: 4px; color: var(--text); }
+.opening-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.opening-training { margin-top: var(--gap); }
+.course-summary { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 18px; }
+.course-summary p { color: var(--muted); margin: 10px 0 0; }
+.course-summary .record { max-width: 230px; margin-top: 10px; }
+.course-progress { display: grid; gap: 7px; width: min(100%, 245px); }
+.course-progress > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.course-progress > div > span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.course-progress progress { width: 100%; height: 8px; padding: 0; border: 0; border-radius: 20px; accent-color: var(--accent); overflow: hidden; }
+.course-progress progress::-webkit-progress-bar { background: var(--surface-hover); }
+.course-progress progress::-webkit-progress-value { background: var(--accent); }
+.course-progress button { justify-self: start; margin-top: 5px; }
+.course-chapters { display: grid; gap: 8px; }
+.course-chapter { overflow: hidden; }
+.course-chapter-toggle { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; padding: 13px 16px; color: var(--text); background: transparent; text-align: left; }
+.course-chapter-toggle:hover, .course-chapter-toggle[aria-expanded='true'] { background: var(--surface); }
+.course-chapter-toggle > span { flex: 1; min-width: 0; font-weight: 650; }
+.course-chapter-toggle > svg, .line-arrow { flex: 0 0 auto; color: var(--accent); }
+.course-chapter-toggle small { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.course-chapter-toggle[aria-expanded='true'] .chapter-chevron { transform: rotate(180deg); }
+.course-chapter .line-row .line-name strong { white-space: normal; }
+.course-replay > :is(h2, h3, p) { margin-top: 12px; }
+.course-lesson-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0 6px; }
+.line-completed { display: inline-flex; align-items: center; gap: 4px; color: var(--green); font-size: .8rem; }
 .line-list { display: grid; padding: 6px; gap: 2px; }
 .line-list.compact { padding: 10px 8px; }
 .list-heading { margin: 6px 10px 6px; color: var(--muted); font-size: .84rem; font-weight: 500; }
@@ -291,9 +318,6 @@ h1 { font-size: clamp(1.6rem, 2.2vw, 1.95rem); font-weight: 650; letter-spacing:
 .line-name strong { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .line-name small { color: var(--dim); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .line-played { flex: 0 0 auto; padding: 2px 8px; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: .78rem; }
-.line-done { flex: 0 0 auto; color: var(--accent); }
-.family-record { display: flex; align-items: center; gap: 32px; flex-wrap: wrap; margin-bottom: var(--gap); }
-.family-record > div { display: grid; gap: 4px; }
 .record { display: grid; gap: 5px; flex: 0 0 auto; min-width: 170px; }
 .record-bar { display: flex; gap: 2px; height: 6px; overflow: hidden; border-radius: 3px; }
 .record-bar span { min-width: 0; }

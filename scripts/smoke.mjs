@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron, expect } from '@playwright/test'
 import { Chess } from 'chess.js'
-import { lessons } from '../src/study-data.mjs'
 
 const profile = await mkdtemp(join(tmpdir(), 'chess-study-'))
 const errors = []
@@ -48,22 +47,52 @@ try {
   assert.equal(attemptCount, 1)
 
   await page.getByRole('button', { name: 'Openings', exact: true }).click()
-  await page.getByRole('button', { name: /Italian Game/ }).click()
+  await expect(page.getByRole('radio', { name: 'Library' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('heading', { name: 'Recommended for you' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/opening-library.png' })
+  await page.getByRole('button', { name: /^Queen's Gambit .*275 lines/ }).click()
+  await expect(page.getByRole('button', { name: /^Queen's Gambit Accepted · Opening setup/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Queen's Gambit Declined · Opening setup/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Library', exact: true }).click()
+  await page.getByRole('button', { name: /^Italian Game/ }).click()
+  await expect(page.getByRole('radio', { name: 'Lessons' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('heading', { name: 'Italian Game', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Giuoco Pianissimo/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Two Knights Defense/ })).toBeVisible()
+  await page.getByRole('radio', { name: 'Play as Black' }).click()
+  await page.getByRole('button', { name: /^Evans Gambit/ }).click()
+  await page.screenshot({ path: 'test-results/opening-course.png' })
+  const evansMoves = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4'
+  await page.getByRole('button', { name: 'C51 Evans Gambit ' + evansMoves, exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Example continuation' })).toBeVisible()
+  await page.getByRole('button', { name: 'Last move' }).click()
+  await expect(page.getByRole('button', { name: 'Next move' })).toBeDisabled()
+  await page.screenshot({ path: 'test-results/opening-lesson.png' })
+  await page.getByRole('button', { name: 'Practice as Black' }).click()
   const lessonBoard = page.locator('.board[aria-label="Opening lesson chessboard"]')
+  const opening = 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4'
+  const examples = JSON.parse(await readFile(new URL('../data/opening-examples.json', import.meta.url), 'utf8'))
   const chess = new Chess()
-  for (const san of lessons[0].moves) {
+  for (const san of [...opening.split(' '), ...examples[opening]]) {
     const move = chess.move(san)
-    if (move.color !== 'w') continue
+    if (move.color !== 'b') continue
     for (const square of [move.from, move.to]) {
       await lessonBoard.getByRole('button', { name: new RegExp('^' + square + '( |$)') }).click()
     }
   }
   await expect(page.getByRole('heading', { name: 'Lesson complete' })).toBeVisible()
-  await page.getByRole('button', { name: 'All openings' }).click()
-  await expect(page.getByRole('button', { name: /Italian Game.*Completed/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Next lesson' }).click()
+  await expect(page.getByRole('heading', { name: 'Evans Gambit Accepted', exact: true })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Play as Black' })).toHaveAttribute('aria-checked', 'true')
   await page.reload()
   await page.getByRole('button', { name: 'Openings', exact: true }).click()
-  await expect(page.getByRole('button', { name: /Italian Game.*Completed/ })).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Search openings' }).fill('Italian Game Evans Gambit')
+  await page.getByRole('button', { name: 'C51 Evans Gambit Italian Game · ' + evansMoves, exact: true }).click()
+  await expect(page.getByRole('radio', { name: 'Lessons' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('button', { name: 'Practice as White' })).toBeVisible()
+  await expect(page.getByText('Completed', { exact: true })).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Play as Black' }).click()
+  await expect(page.getByText('Completed', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Endgames', exact: true }).click()
   await page.getByRole('button', { name: /Avoid a promotion stalemate/ }).click()

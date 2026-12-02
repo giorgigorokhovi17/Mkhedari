@@ -4,13 +4,14 @@ import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, ChevronsLeft, Ch
   Download, Flag, Layers, Lightbulb, ShieldCheck, Star, Zap, Loader2, Play, RotateCcw, Swords, Target, TrendingUp } from 'lucide-react'
 import { Board } from './Board.jsx'
 import { colorName, modeName, outcomeName, PageTitle, Segmented, versus } from './Overview.jsx'
-import { formatDate, t, tn, translateText } from './i18n.mjs'
-import { endgames, lessons, topics } from './study-data.mjs'
+import { formatDate, formatNumber, t, tn, translateText } from './i18n.mjs'
+import { endgames, topics } from './study-data.mjs'
 import { ClassIcon, moveClasses } from './classes.jsx'
 import { playSound, usePreferences } from './preferences.jsx'
-import { firstBlackOpening, lessonPuzzles, starterLessons } from './starter.mjs'
-import { LibraryFamily, LibraryIndex, LibraryLine, lineTitle, useOpeningLines, YourOpenings } from './OpeningLibrary.jsx'
-import { openingRecord } from './opening-library.mjs'
+import { lessonPuzzles, starterLessons } from './starter.mjs'
+import { LibraryIndex, OpeningCards, OpeningCourse, OpeningLesson, openingChapterTitle, useOpeningCatalog, YourOpenings } from './OpeningLibrary.jsx'
+import { continuations, openingRecord } from './opening-library.mjs'
+import { gameOpeningFamily, guidedOpenings, openingChapters, openingLesson, openingSide, recommendedOpenings } from './opening-courses.mjs'
 import { Explanation, moveSection } from './Explanation.jsx'
 import { headline, reviewSections } from './explain.mjs'
 
@@ -444,86 +445,132 @@ export function Practice({ drill, game, mode, queue, attempts, onSelect, onRecor
 
 const foundationLevels = ['starter', 'beginner']
 const experiencedLevels = ['club', 'advanced', 'expert']
-const allOpenings = [...lessons, firstBlackOpening]
 
-export function Openings({ coach, complete, initialLesson, games = [], onComplete, onPuzzles, onLearningPuzzles, onGame, onImport }) {
-  const [view, setView] = useState('lessons')
-  const [library, setLibrary] = useState({ query: '', first: 'all', family: null, line: null })
-  const lines = useOpeningLines()
+export function Openings({ coach, complete, initialLesson, games = [], onComplete, onPuzzles, onLearningPuzzles, onGame, onImport, workspaceRef }) {
+  const [view, setView] = useState(initialLesson ? 'lessons' : 'library')
+  const [library, setLibrary] = useState({ query: '', first: 'all', sort: 'recommended', limit: 60 })
+  const [course, setCourse] = useState(() => {
+    const lesson = guidedOpenings.find(item => item.id === initialLesson)
+    return lesson ? { family: gameOpeningFamily(lesson.name), entry: lesson.id, side: lesson.white ? 'w' : 'b', source: 'lessons', practicing: true } : null
+  })
+  const catalog = useOpeningCatalog()
   const record = useMemo(() => openingRecord(games), [games])
-  const [active, setActive] = useState(() => [...allOpenings, ...starterLessons].find(lesson => lesson.id === initialLesson))
+  const [active, setActive] = useState(() => starterLessons.find(lesson => lesson.id === initialLesson))
   const [learning, setLearning] = useState(() => initialLesson === 'learn' || initialLesson?.startsWith('learn-'))
   const foundation = foundationLevels.includes(coach.level)
   const experienced = experiencedLevels.includes(coach.level)
   const next = starterLessons.find(lesson => !complete[lesson.id])
-  const firstLines = [lessons[0], firstBlackOpening]
-  const recommendations = experienced ? [...coach.openings.w.slice(0, 3), ...coach.openings.b.slice(0, 3)].map(opening => opening.lessonId) : []
-  // A library line practised from memory works like an opening lesson without notes.
-  function practiceLine(line, white) {
-    setActive({ id: 'line:' + line.id, library: true, name: lineTitle(line), eco: line.eco, white, moves: line.moves, notes: {},
-      description: t('Play the line from memory. Your opponent’s moves are played for you.') })
+  const family = catalog?.families.find(item => item.name === course?.family)
+  const chapters = useMemo(() => family ? openingChapters(family, catalog.examples) : [], [family, catalog])
+  const recommended = catalog ? recommendedOpenings(catalog.families, record, foundation) : []
+
+  useEffect(() => {
+    workspaceRef?.current?.scrollTo({ top: 0 })
+  }, [workspaceRef, view, course?.family, course?.entry, course?.practicing, active, learning])
+
+  function switchView(value) {
+    if (value !== 'lessons') setCourse(null)
+    setView(value)
   }
-  if (active?.library) return <GuidedLine key={active.id + active.white} lesson={active} backLabel={lineTitle(lines.find(line => 'line:' + line.id === active.id))}
-    onBack={() => setActive(null)} onComplete={() => onComplete(active.id)} />
-  if (active) return <GuidedLesson key={active.id} lesson={active} backLabel={t(active.exercises ? 'Learn chess' : 'All openings')}
+
+  function openCourse(name, entry = null, side = openingSide(name, record)) {
+    if (!catalog?.families.some(item => item.name === name)) {
+      setLibrary({ query: name, first: 'all', sort: 'recommended', limit: 60 })
+      switchView('library')
+      return
+    }
+    setCourse({ family: name, entry, side, chapter: null, source: course?.source || view })
+    setView('lessons')
+  }
+
+  function openEntry(id) {
+    setCourse({ ...course, entry: id, chapter: chapters.find(chapter => chapter.entries.some(entry => entry.id === id))?.id, practicing: false })
+  }
+
+  if (active) return <GuidedLesson key={active.id} lesson={active} backLabel={t(active.exercises ? 'Learn chess' : 'Lessons')}
     onBack={() => setActive(null)} onComplete={() => onComplete(active.id)} onPractice={() => onLearningPuzzles(lessonPuzzles(active))} />
 
   if (learning) return <>
-    <button className="button ghost back" onClick={() => setLearning(false)}><ArrowLeft size={16} /> {t('All openings')}</button>
+    <button className="button ghost back" onClick={() => setLearning(false)}><ArrowLeft size={16} /> {t('Lessons')}</button>
     <PageTitle title={t('Learn chess')} subtitle={t('Learn the rules on the board, then apply them in three puzzles.')} />
     <LessonCards items={starterLessons} complete={complete} onSelect={setActive} recommended={next ? [next.id] : []} />
   </>
 
-  const list = foundation ? lessons.filter(lesson => lesson.id !== lessons[0].id) : allOpenings
-  const rank = lesson => Number(recommendations.includes(lesson.id))
-  const cards = white => list.filter(lesson => lesson.white === white).sort((a, b) => rank(b) - rank(a))
-
-  const tabs = <Segmented value={view} onChange={value => { setView(value); setLibrary({ ...library, family: null, line: null }) }} label={t('Openings')}
+  const tabs = <Segmented value={view} onChange={switchView} label={t('Openings')}
     options={[['lessons', t('Lessons')], ['library', t('Library')], ['mine', t('Your openings')]]} />
-  if (view === 'library' && !lines) return <><PageTitle title={t('Openings')}>{tabs}</PageTitle><p className="muted">{t('Loading openings…')}</p></>
-  if (view === 'library' && library.line) return <LibraryLine lines={lines} record={record} games={games} completed={complete} state={library} setState={setLibrary}
-    onPractice={practiceLine} onGame={onGame} />
-  if (view === 'library' && library.family) return <LibraryFamily lines={lines} record={record} completed={complete} state={library} setState={setLibrary} />
+  if (!catalog && view !== 'mine') return <><PageTitle title={t('Openings')}>{tabs}</PageTitle><p className="muted">{t('Loading openings…')}</p></>
+  if (family) {
+    const entries = chapters.flatMap(chapter => chapter.entries)
+    const index = entries.findIndex(entry => entry.id === course.entry)
+    const entry = entries[index]
+    if (entry) {
+      const chapter = chapters.find(chapter => chapter.entries.includes(entry))
+      const entryTitle = entry.guided ? t(entry.name) : t(entry.variation || 'Main line')
+      const onNext = entries[index + 1] ? () => openEntry(entries[index + 1].id) : undefined
+      if (course.practicing) {
+        const lesson = { ...openingLesson(entry, course.side), name: entryTitle }
+        return <GuidedLine key={lesson.id} lesson={lesson} backLabel={t('Back to lesson')}
+          onBack={() => setCourse({ ...course, practicing: false })} onComplete={() => onComplete(lesson.id)} onNext={onNext} />
+      }
+      return <>
+        <button className="button ghost back" onClick={() => setCourse({ ...course, entry: null, chapter: chapter.id })}><ArrowLeft size={16} /> {t(family.name)}</button>
+        <PageTitle title={entryTitle} subtitle={[t(family.name), openingChapterTitle(chapter), entry.eco].join(' · ')}>{tabs}</PageTitle>
+        <OpeningLesson key={entry.id} entry={entry} side={course.side} onSide={side => setCourse({ ...course, side })}
+          completed={complete} catalog={catalog} record={record} games={games} onGame={onGame}
+          onRelated={line => entries.some(item => item.id === line.id) ? openEntry(line.id) : openCourse(line.family, line.id, course.side)}
+          onPractice={() => setCourse({ ...course, practicing: true })} onNext={onNext} />
+      </>
+    }
+    const relatedNames = new Set(continuations(catalog.lines, family.root).map(line => line.family))
+    relatedNames.delete(family.name)
+    for (const branch of family.branches) relatedNames.delete(branch.name)
+    const related = catalog.families.filter(item => relatedNames.has(item.name))
+    return <>
+      <button className="button ghost back" onClick={() => { setCourse(null); setView(course.source) }}><ArrowLeft size={16} />
+        {t(course.source === 'mine' ? 'Your openings' : course.source === 'library' ? 'Library' : 'Lessons')}</button>
+      <PageTitle title={t(family.name)} subtitle={family.eco + ' · ' + tn(entries.length, '{n} lesson', '{n} lessons')}>{tabs}</PageTitle>
+      <OpeningCourse family={family} chapters={chapters} chapterId={course.chapter} onChapter={chapter => setCourse({ ...course, chapter })}
+        side={course.side} onSide={side => setCourse({ ...course, side })} record={record} completed={complete} onOpen={openEntry}
+        related={related} onRelated={name => openCourse(name, null, course.side)} />
+    </>
+  }
   if (view === 'library') return <>
-    <PageTitle title={t('Openings')} subtitle={lines ? t('{n} named lines in {families} openings.', { n: lines.length, families: new Set(lines.map(line => line.family)).size }) : ''}>{tabs}</PageTitle>
-    <LibraryIndex lines={lines} record={record} state={library} setState={setLibrary} />
+    <PageTitle title={t('Openings')} subtitle={t('{n} named lines in {families} openings.', { n: formatNumber(catalog.lines.length), families: catalog.families.length })}>{tabs}</PageTitle>
+    <LibraryIndex catalog={catalog} recommended={recommended} record={record} state={library} setState={setLibrary} onOpen={openCourse} />
   </>
   if (view === 'mine') return <>
     <PageTitle title={t('Openings')} subtitle={t('How you score with each opening in your imported games.')}>{tabs}</PageTitle>
-    <YourOpenings record={record} onImport={onImport} onFamily={family => { setView('library'); setLibrary({ query: '', first: 'all', family, line: null }) }} />
+    <YourOpenings record={record} onImport={onImport} onFamily={(name, side) => openCourse(name, null, side)} />
   </>
 
   return <>
-    <PageTitle title={t('Openings')} subtitle={t('Learn the ideas behind common lines, then play them from memory.')}>{tabs}</PageTitle>
-    {foundation && <>
-      <section className="panel train-banner">
-        <span className="stat-icon"><BookOpen size={20} /></span>
-        <div><strong>{t('Learn chess')}</strong><p>{next ? t('Next lesson') + ' · ' + t(next.name) : t('Review the rules and opening principles.')}</p></div>
-        <button className="button primary" onClick={() => setLearning(true)}>{t('Learn chess')}</button>
-      </section>
-      <h2 className="section-title">{t('First opening lines')}</h2>
-      <LessonCards items={firstLines} complete={complete} onSelect={setActive} recommended={firstLines.map(lesson => lesson.id)} />
-    </>}
+    <PageTitle title={t('Openings')} subtitle={t('Choose an opening course and practice the variations with either side.')}>{tabs}</PageTitle>
+    <section>
+      <div className="opening-section-head"><h2 className="section-title">{t('Recommended for you')}</h2>
+        <button className="button ghost" onClick={() => switchView('library')}>{t('All openings')} <ChevronRight size={16} /></button></div>
+      <OpeningCards families={recommended.map(name => catalog.families.find(item => item.name === name))} record={record} onOpen={openCourse} />
+    </section>
+    {foundation && <section className="panel train-banner opening-training">
+      <span className="stat-icon"><BookOpen size={20} /></span>
+      <div><strong>{t('Learn chess')}</strong><p>{next ? t('Next lesson') + ' · ' + t(next.name) : t('Review the rules and opening principles.')}</p></div>
+      <button className="button primary" onClick={() => setLearning(true)}>{t('Learn chess')}</button>
+    </section>}
     {experienced && ['w', 'b'].some(color => coach.openings[color].length) && <section className="panel section-panel repertoire">
       <div className="section-head"><h2>{t('Your repertoire')}</h2><TrendingUp size={19} /></div>
       <div className="stats-columns">{['w', 'b'].filter(color => coach.openings[color].length).map(color => <div key={color}>
         <h3>{colorName(color)}</h3>
         {coach.openings[color].slice(0, 3).map(opening => <div className="repertoire-row" key={opening.name}>
           <strong>{opening.name}</strong><small className="muted">{t('{n} played', { n: opening.played })} · {t('{win} W / {draw} D / {loss} L', { win: opening.Win, draw: opening.Draw, loss: opening.Loss })}</small>
-          <div className="actions">{opening.lessonId && <button className="button ghost" onClick={() => setActive(allOpenings.find(lesson => lesson.id === opening.lessonId))}>{t('Study line')}</button>}
+          <div className="actions"><button className="button ghost" onClick={() => openCourse(gameOpeningFamily(opening.name), null, color)}>{t('View lessons')}</button>
             <button className="button ghost" onClick={onPuzzles}>{t('Opening puzzles')}</button></div>
         </div>)}
       </div>)}</div>
     </section>}
-    <section className="panel train-banner">
+    <section className="panel train-banner opening-training">
       <span className="stat-icon"><Zap size={20} /></span>
       <div><strong>{t('Opening puzzles')}</strong><p>{t('Punish early mistakes and traps from real games.')}</p></div>
       <button className="button secondary" onClick={onPuzzles}>{t('Solve opening puzzles')}</button>
     </section>
-    <h2 className="section-title">{t('Play as White')}</h2>
-    <LessonCards items={cards(true)} complete={complete} onSelect={setActive} recommended={recommendations} />
-    <h2 className="section-title">{t('Play as Black')}</h2>
-    <LessonCards items={cards(false)} complete={complete} onSelect={setActive} recommended={recommendations} />
   </>
 }
 
@@ -634,7 +681,7 @@ function StarterExercises({ lesson, backLabel, onBack, onPractice }) {
   </>
 }
 
-export function GuidedLine({ lesson, backLabel, onBack, onComplete }) {
+export function GuidedLine({ lesson, backLabel, onBack, onComplete, onNext }) {
   const settings = usePreferences()
   const side = lesson.white ? 'w' : 'b'
   const first = new Chess(lesson.fen).turn() === side ? 0 : 1
@@ -649,8 +696,11 @@ export function GuidedLine({ lesson, backLabel, onBack, onComplete }) {
   const [flash, setFlash] = useState('')
   const [replying, setReplying] = useState(false)
   const [reveal, setReveal] = useState(false)
+  const replyTimer = useRef(null)
+  useEffect(() => () => clearTimeout(replyTimer.current), [])
   const done = ply >= lesson.moves.length
   const last = frames[ply].move
+  const nextMove = !done && !replying ? frames[ply + 1].move : null
   // Explain the latest moves on the board: your move and the reply to it.
   const recent = ply >= 1 ? (ply >= 2 && frames[ply].move.color !== side && frames[ply - 1].move.color === side ? [ply - 1, ply] : [ply]) : []
   const label = move => (move.color === 'w' ? move.before.split(' ')[5] + '. ' : move.before.split(' ')[5] + '… ') + move.san
@@ -676,7 +726,7 @@ export function GuidedLine({ lesson, backLabel, onBack, onComplete }) {
     }
     // Let your move land before the opponent replies.
     setReplying(true)
-    setTimeout(() => {
+    replyTimer.current = setTimeout(() => {
       setPly(next)
       setReplying(false)
       if (next === lesson.moves.length) onComplete()
@@ -685,7 +735,7 @@ export function GuidedLine({ lesson, backLabel, onBack, onComplete }) {
 
   return <>
     <button className="button ghost back" onClick={onBack}><ArrowLeft size={16} /> {backLabel}</button>
-    <PageTitle title={t(lesson.name)} subtitle={t(lesson.description)} />
+    <PageTitle title={t(lesson.name)} subtitle={lesson.course ? t(side === 'w' ? 'Practice as White' : 'Practice as Black') : t(lesson.description)} />
     <div className="study-grid">
       <Board fen={frames[ply].fen} orientation={side} last={last ? [last.from, last.to] : []}
         onMove={done || replying ? undefined : play} label={lesson.fen ? 'Endgame lesson chessboard' : 'Opening lesson chessboard'} />
@@ -694,14 +744,24 @@ export function GuidedLine({ lesson, backLabel, onBack, onComplete }) {
           <div className="topic-label"><BookOpen size={16} /> {lesson.eco
             ? lesson.eco + ' · ' + Math.min(Math.floor(ply / 2) + 1, Math.ceil(lesson.moves.length / 2)) + ' / ' + Math.ceil(lesson.moves.length / 2)
             : t(lesson.category)}</div>
-          <h2>{t(done ? 'Lesson complete' : side === 'w' ? 'White to move' : 'Black to move')}</h2>
+          <h2>{t(done ? 'Lesson complete' : frames[ply].fen.split(' ')[1] === 'w' ? 'White to move' : 'Black to move')}</h2>
           {flash && <p className="feedback" role="status">{flash}</p>}
-          <p>{t(done ? lesson.summary || 'Try the line again from the start, or pick another opening.' : lesson.notes[ply])}</p>
-          {reveal && !done && <p className="hint"><Lightbulb size={17} /> {t('Play {move}.', { move: lesson.moves[ply] })}</p>}
+          {done && <p>{t(lesson.summary || (onNext ? 'Try the line again or continue to the next lesson.' : 'Try the line again from the start, or pick another opening.'))}</p>}
+          {nextMove && <p>{t(lesson.notes[ply] || 'Recall the next move for this variation.')}</p>}
+          {nextMove && ply >= lesson.namedPlies && <small className="muted">{t('Example continuation')}</small>}
+          {reveal && nextMove && <p className="hint"><Lightbulb size={17} /> {t('Play {move}.', { move: nextMove.san })}</p>}
+          {reveal && nextMove && lesson.course && <Explanation sections={[moveSection(frames[ply].fen, nextMove.lan, '{move}', { san: label(nextMove) })]} />}
           <Explanation sections={explained} />
           <div className="actions">
-            {!done && settings.training.hints && <button className="button secondary" onClick={() => setReveal(!reveal)}><CircleHelp size={16} />{t(reveal ? 'Hide move' : 'Show move')}</button>}
-            <button className="button ghost" onClick={() => { setPly(first); setFlash(''); setReveal(false) }}><RotateCcw size={16} /> {t('Restart')}</button>
+            {done && onNext && <button className="button primary" onClick={onNext}>{t('Next lesson')} <ChevronRight size={16} /></button>}
+            {nextMove && settings.training.hints && <button className="button secondary" onClick={() => setReveal(!reveal)}><CircleHelp size={16} />{t(reveal ? 'Hide move' : 'Show move')}</button>}
+            <button className="button ghost" onClick={() => {
+              clearTimeout(replyTimer.current)
+              setReplying(false)
+              setPly(first)
+              setFlash('')
+              setReveal(false)
+            }}><RotateCcw size={16} /> {t('Restart')}</button>
           </div>
         </section>
         <section className="panel section-panel line-static"><small>{t('Moves played')}</small>

@@ -3,29 +3,75 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { Chess } from 'chess.js'
 import { continuations, familyOf, firstMoveOf, openingFamilies, openingRecord, parentLine, parseOpenings, scoreOf, searchOpenings } from '../src/opening-library.mjs'
+import { guidedOpenings, openingChapters, openingCompletionCount, openingLesson, openingSide, recommendedOpenings, withOpeningBranches } from '../src/opening-courses.mjs'
 
 const lines = parseOpenings('abcde'.split('').map(volume => readFileSync(new URL('../data/' + volume + '.tsv', import.meta.url), 'utf8')))
+const examples = JSON.parse(readFileSync(new URL('../data/opening-examples.json', import.meta.url), 'utf8'))
+const families = openingFamilies(lines)
 const byName = name => lines.find(line => line.name === name)
 
-test('loads every named opening line, and each one is legal', () => {
+test('gives every named opening a legal lesson with moves for both sides and extends short positions', () => {
   assert.ok(lines.length > 3500)
   assert.equal(new Set(lines.map(line => line.id)).size, lines.length)
-  for (const line of lines) {
+  const entries = families.flatMap(family => openingChapters(family, examples).flatMap(chapter => chapter.entries))
+  assert.equal(entries.length, lines.length + guidedOpenings.length)
+  assert.equal(new Set(entries.map(entry => entry.id)).size, entries.length)
+  for (const entry of entries) {
     const chess = new Chess()
-    for (const san of line.moves) chess.move(san)
+    const known = entry.guided ? guidedOpenings.find(lesson => lesson.id === entry.id).moves : entry.id.split(' ')
+    assert.deepEqual(entry.moves.slice(0, entry.namedPlies), known)
+    assert.ok(entry.moves.length >= 2, entry.id)
+    for (const san of entry.moves) assert.equal(chess.move(san).san, san, entry.id)
+    assert.ok(entry.moves.length >= 12 || chess.isGameOver(), entry.id)
   }
 })
 
 test('groups lines into families', () => {
   assert.equal(familyOf('Sicilian Defense: Najdorf Variation, English Attack'), 'Sicilian Defense')
   assert.equal(familyOf('London System, with Be2'), 'London System')
-  const families = openingFamilies(lines)
   assert.equal(families.length, 141)
   const sicilian = families.find(family => family.name === 'Sicilian Defense')
   assert.equal(sicilian.root.moves.join(' '), 'e4 c5')
   assert.equal(sicilian.first, 'e4')
   assert.match(sicilian.eco, /^B\d\d–B\d\d$/)
   assert.equal(firstMoveOf(byName('English Opening')), 'c4')
+})
+
+test('organizes Italian variations by chapter and tracks each training side independently', () => {
+  const italian = families.find(family => family.name === 'Italian Game')
+  const chapters = openingChapters(italian, examples)
+  const evans = chapters.find(chapter => chapter.name === 'Evans Gambit')
+  assert.ok(evans.entries.some(entry => entry.variation.startsWith('Evans Gambit Accepted')))
+  assert.ok(evans.entries.some(entry => entry.variation.startsWith('Evans Gambit Declined')))
+  const knights = chapters.find(chapter => chapter.name === 'Two Knights Defense')
+  assert.ok(knights.entries.some(entry => entry.variation.includes('Fried Liver')))
+  const white = openingLesson(evans.entries[0], 'w')
+  const black = openingLesson(evans.entries[0], 'b')
+  assert.notEqual(white.id, black.id)
+  assert.equal(black.white, false)
+  assert.equal(white.white, true)
+  const intro = chapters[0].entries.find(entry => entry.id === 'italian')
+  assert.equal(openingLesson(intro, 'w').id, 'italian')
+  assert.equal(openingCompletionCount({ [black.id]: 1, ['line:' + evans.entries[0].id]: 1, italian: 2, 'rook-mate': 3 }), 2)
+})
+
+test('recommends openings from imported games and falls back to level-based courses', () => {
+  const record = openingRecord([{ color: 'b', outcome: 'Loss', opening: { name: 'Owen Defense' } }])
+  assert.equal(recommendedOpenings(families, record, true)[0], 'Owen Defense')
+  assert.equal(recommendedOpenings(families, record, true)[1], 'Italian Game')
+  assert.equal(openingSide('Owen Defense', record), 'b')
+  assert.equal(openingSide('Italian Game', record), 'w')
+  assert.equal(openingSide('French Defense', record), 'b')
+})
+
+test('includes accepted and declined gambit lines in their parent course', () => {
+  const queen = withOpeningBranches(families).find(family => family.name === "Queen's Gambit")
+  const chapters = openingChapters(queen, examples)
+  const entries = chapters.flatMap(chapter => chapter.entries)
+  assert.equal(entries.length, 276)
+  assert.equal(new Set(entries.map(entry => entry.id)).size, entries.length)
+  assert.ok(chapters.some(chapter => chapter.branch === "Queen's Gambit Accepted"))
+  assert.ok(chapters.some(chapter => chapter.branch === "Queen's Gambit Declined"))
 })
 
 test('searches by name, ECO code, moves and translated family name', () => {

@@ -3,8 +3,9 @@ import { RefreshCw, UserRound } from 'lucide-react'
 import { Avatar } from './Account.jsx'
 import { Empty, PageTitle, capitalize } from './Overview.jsx'
 import { puzzleRecord, puzzleTracks, trackPuzzleRecord } from './puzzle-data.mjs'
-import { endgames, lessons, trainingFocus } from './study-data.mjs'
-import { firstBlackOpening, starterLessons } from './starter.mjs'
+import { endgames, trainingFocus } from './study-data.mjs'
+import { starterLessons } from './starter.mjs'
+import { openingCompletionCount } from './opening-courses.mjs'
 import { formatDate, formatNumber, locale, t } from './i18n.mjs'
 
 const countryName = code => new Intl.DisplayNames([locale()], { type: 'region' }).of(code)
@@ -138,7 +139,7 @@ export function PlayerStats({ study, coach, drills, busy, onConnect, onSync, onM
           ['Games imported', format(imported.length)], ['Games analyzed', format(imported.filter(game => reports[game.id]).length)],
           ['Practice positions', format(positions.length)], ['Positions due', format(due)],
           ['Learn chess completed', `${starterLessons.filter(lesson => completed[lesson.id]).length} / ${starterLessons.length}`],
-          ['Openings completed', `${[...lessons, firstBlackOpening].filter(lesson => completed[lesson.id]).length} / ${lessons.length + 1}`],
+          ['Openings completed', format(openingCompletionCount(completed))],
           ['Endgames completed', `${endgames.filter(lesson => completed[lesson.id]).length} / ${endgames.length}`]
         ]} />
         {focus && <p className="stats-note">{t('Most frequent review theme')} <strong>{t(focus.theme)}</strong></p>}

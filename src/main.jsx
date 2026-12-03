@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLine, BookOpen, ChartNoAxesColumnIncreasing, Crown, History, House, Moon, Puzzle, Search, Settings as Gear, Sun, Target, X } from 'lucide-react'
+import { ArrowDownToLine, BookOpen, ChartNoAxesColumnIncreasing, Crown, Heart, History, House, Moon, Puzzle, Search, Settings as Gear, Sun, Target, X } from 'lucide-react'
 import { orderedDrills, sample, schedule } from './study-data.mjs'
 import { Overview, Games, ImportDialog, Empty, PageTitle, modeName, outcomeName, versus } from './Overview.jsx'
 import { Review, Practice, PracticeMenu, PracticeWaiting, Openings, Endgames } from './Study.jsx'
@@ -16,6 +16,7 @@ import { buildCoachProfile, prioritizePractice } from './coach.mjs'
 import { mergeGames, restoreStudy, trackAccount } from './accounts.mjs'
 import { favoritesPgn, readFavorites, toggleFavorite, withReports, writeFavorites } from './favorites.mjs'
 import { recordTrackPuzzle, trackPuzzleRecord } from './puzzle-data.mjs'
+import { donationUrl } from '../desktop/donation.mjs'
 import './style.css'
 import './shell.css'
 
@@ -404,6 +405,11 @@ function App() {
       </div>}
       <AccountCard username={study.username} account={study.account} onOpen={() => setShowAccount(true)}
         gameCount={study.games.filter(game => game.timeClass !== 'sample').length} />
+      <button type="button" className="sidebar-donate" aria-label="Donate me"
+        title={t('Support Mkhedari ({site})', { site: donationUrl.slice('https://'.length) })}
+        onClick={() => window.study.donate().catch(() => setMessage(t('Could not open the donation page.')))}>
+        <Heart size={15} aria-hidden="true" /><span lang="en">Donate me</span>
+      </button>
       <div className="side-tools">
         <button className="side-tool" onClick={() => setShowImport(true)} disabled={!!job || syncing} title={t('Import games') + ' (Ctrl+I)'} aria-label={t('Import games')}><ArrowDownToLine size={18} /></button>
         <button className={'side-tool' + (tab === 'settings' ? ' active' : '')} onClick={() => navigate('settings')} title={t('Settings') + ' (Ctrl+,)'}

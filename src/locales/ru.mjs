@@ -28,6 +28,8 @@ const strings = {
   // App shell
   'Mkhedari': 'Мхедари',
   'Main navigation': 'Основная навигация',
+  'Support Mkhedari ({site})': 'Поддержать Мхедари ({site})',
+  'Could not open the donation page.': 'Не удалось открыть страницу пожертвований.',
   'Overview': 'Обзор', 'Your games': 'Мои партии', 'Practice': 'Тренировка', 'Puzzles': 'Задачи',
   'Openings': 'Дебюты', 'Endgames': 'Эндшпили', 'Stats': 'Статистика', 'Settings': 'Настройки',
   'Language': 'Язык', 'Import games': 'Импорт партий', 'Dismiss message': 'Закрыть сообщение', 'Close': 'Закрыть',

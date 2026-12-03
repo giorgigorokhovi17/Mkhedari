@@ -27,6 +27,8 @@ const strings = {
   // App shell
   'Mkhedari': 'მხედარი',
   'Main navigation': 'მთავარი ნავიგაცია',
+  'Support Mkhedari ({site})': 'მხედარის მხარდაჭერა ({site})',
+  'Could not open the donation page.': 'შემოწირულობის გვერდი ვერ გაიხსნა.',
   'Overview': 'მიმოხილვა', 'Your games': 'ჩემი პარტიები', 'Practice': 'ვარჯიში', 'Puzzles': 'ამოცანები',
   'Openings': 'დებიუტები', 'Endgames': 'ენდშპილები', 'Stats': 'სტატისტიკა', 'Settings': 'პარამეტრები',
   'Language': 'ენა', 'Import games': 'პარტიების იმპორტი', 'Dismiss message': 'შეტყობინების დახურვა', 'Close': 'დახურვა',

@@ -8,6 +8,7 @@ import { fetchProfile, importGames } from './import.mjs'
 import { analyzeGame, closePracticeEngine, evaluateMove } from './analyze.mjs'
 import { FairPlay } from './fairplay.mjs'
 import { createUpdates } from './updates.mjs'
+import { donationUrl } from './donation.mjs'
 import { sample } from '../src/study-data.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -234,6 +235,12 @@ app.whenReady().then(() => {
       return handler()
     })
   }
+  ipcMain.handle('study:donate', event => {
+    if (event.sender !== window?.webContents || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error('Unexpected sender.')
+    }
+    return shell.openExternal(donationUrl)
+  })
   ipcMain.handle('study:import', async (event, username) => {
     if (event.sender !== window?.webContents) throw new Error('Unexpected sender.')
     if (importing) throw new Error('An import is in progress.')
